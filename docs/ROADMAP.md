@@ -85,6 +85,8 @@ The roast-style death/run-over screen people want to post. It's how the game spr
 
 **Done when:** testers keep coming back, and there are no known crashes.
 
+**Started 2026-12-12.** The TestFlight friends' first note, "it's too slow" → **the speed ramp** (`STEP_6_BRIEF_SPEED_RAMP.md`): the run starts at ×1.08 and speeds up 1 % every 64 m to ×1.30, on the beat, the song in its key. Built and proven headless 2026-12-13 (sections 0–4); next: a cable build and Milko's phone test, then tuning in `levels/speed_ramp.json`.
+
 ## 7. Launch, then money
 - **Before the store release: a full code review by area** (Milko 2026-10-24: "when we go live live, like for real"; not needed for TestFlight). Parallel review agents, one per area (the run and its rules; graphics and performance; menus and screens; the leaderboard, saving and the native code; tools), each ranking findings by value (speed, heat and battery, memory, load time, dead code, simpler code). Milko picks; fixes one area per commit with proof nothing changed for the player (layout HASHes, the validator bot at fps=60, the phone readout). Expensive in tokens, decided worth it.
 - App Store + Google Play release.

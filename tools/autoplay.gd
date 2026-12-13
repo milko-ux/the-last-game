@@ -53,7 +53,7 @@ var _Fairness: GDScript = null
 var _started_at_bar := false
 var rng := RandomNumberGenerator.new()
 # Human bot knobs: see the HUMAN BOT section at the bottom.
-const HUMAN_DELAY := 0.2       # notices a state change this late
+const HUMAN_DELAY := 0.2       # notices a state change this late -- REAL seconds: x clock.rate in song time (the speed ramp: a person does not react faster when the song does)
 const HUMAN_COMFORT := 4.0     # wants to stay this far ahead of the death line
 # Margins are the real hit box (Rules.PLAYER_HALF_W, 0.83 since 2026-09-19)
 # plus a little; the offsets are the ones tuned on the old 0.4 box.
@@ -478,7 +478,7 @@ func _naive_target(scene: Node) -> Variant:
 # ------------------------------------------------------------
 func _human_target_for(scene: Node) -> Variant:
 	var t: float = clock.hazard_time()
-	var tp: float = t - HUMAN_DELAY
+	var tp: float = t - HUMAN_DELAY * clock.rate
 	var z_back: float = clock.z_at(clock.song_time())
 	var line: float = Rules.min_z(z_back) + 1.5
 	var comfort: float = line + HUMAN_COMFORT
@@ -772,7 +772,7 @@ func _human_walk_ok(field, a: Vector2, b: Vector2, t_start: float, margin: float
 		var t_cross: float = t_start + dist * u / speed
 		if not clock.hazards_armed_at(t_cross):
 			continue
-		var seen_t: float = t_start - HUMAN_DELAY
+		var seen_t: float = t_start - HUMAN_DELAY * clock.rate
 		if clock.bar_at(t_cross) != clock.bar_at(seen_t):
 			return false
 		var x := lerpf(a.x, b.x, u)

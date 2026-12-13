@@ -1,8 +1,8 @@
 # Phase R prototype — "an album you survive"
 
-## Where we are (2026-10-24) — start here
+## Where we are (2026-12-13) — start here
 
-### START HERE (2026-10-24): STEP 5 BUILT AND PASSED ON THE PHONE — FRIENDS TEST IT TODAY, THEN CLOSE STEP 5
+### START HERE (2026-12-13): STEP 6 — THE SPEED RAMP BUILT (brief sections 0–4), PHONE TEST NEXT
 
 **The plan is `docs/ROADMAP.md`. Read it first; finish a step's "done when" before the next step.**
 
@@ -12,9 +12,51 @@
 | 2 | Native iPhone build (TestFlight) | DONE 2026-10-15 |
 | 3 | Look, round 3 (canyon, time of day, hero, scarf) | DONE 2026-10-22 |
 | 4 | Feel and UI (sounds, hearts, menu, UI kit, motion, season card) | DONE 2026-10-23 |
-| **5** | **The share screen — built, phone-tested; the friend test today closes it** | 2026-10-23/24 |
-| 6 | Soft launch (testers, Android, store pages, privacy policy, seasons, colour-blind check, Instagram + TikTok) | — |
+| 5 | The share screen — built, phone-tested; the friend test was to close it (not ticked in the roadmap yet: did a friend share unasked?) | 2026-10-23/24 |
+| **6** | **Soft launch — started: TestFlight friends said "too slow" → the speed ramp (built, phone test next)** | 2026-12-12 → |
 | 7 | The full code review (agents), launch, then money | — |
+
+**Why:** two TestFlight friends independently said "it's too slow". The endless run played the song at 117.45 bpm for ever, slower than old level 2 (the old 1.0 / 1.05 / 1.10 tempo ramp was lost when levels became laps), and difficulty only climbed per 2.5-minute lap. Brief: `STEP_6_BRIEF_SPEED_RAMP.md` (repo root).
+
+**What it does:** the whole run plays like a fast-forward by a rate r — the song clock, the music (`pitch_scale`), and `Engine.time_scale` (the player, jumps, creature, camera) together, so everything stays on the beat and the course is the same one, only sooner. r = ×1.08 at 0 m, +0.01 every 8 bars (64 m), cap ×1.30 at 1 408 m (`godot --headless --path . -s tools/speed_table.gd` prints the curve). The song keeps its key (the pitch lock). A rewind lands at the checkpoint's speed: r is a function of the run bar, the same for every player (fair for the board).
+
+**Commits (local, NOT pushed):** `64b5dfa` s0 the brief · `c679d61` s1 the ramp as a pure function · `e7b6490` s2 the clock warp, music, game speed · `1af97dc` s3 the pitch lock · s4 the proof + these notes.
+
+**Where things are:**
+- `levels/speed_ramp.json` — Milko's five knobs (start / step / every_bars / cap / pitch_lock). **Its own file, not `curriculum.json`** (Milko 2026-12-13): the curriculum is hashed into the verdicts' fingerprint, so tuning it there would make the phone re-check every lap (the 6.5 s load). Tuning this file needs NO `lap_stats.gd` re-run.
+- `prototype/speed_ramp.gd` — `run_speed(run_bar)`, `pitch_lock()`, the lock's FFT (`LOCK_FFT` 1024). `SpeedRamp.enabled`: on for the menu's PLAY; **off (×1.0) in the dev level select and every headless tool unless `ramp=1`**.
+- `prototype/beat_clock.gd` — `rate`, `ramp`, `_set_rate` (rebases the clock on a step's downbeat; tells the drift follower the step is not drift), `rate_for(t)` (start / seek / preroll take the bar they land on), the pitch lock (`_setup_pitch_lock`, off in `stop()`), `_lock_latency` (added to the output delay and the heard position).
+- `prototype/track_test.gd` — `Engine.time_scale = BeatClock.rate` only in `State.RUN`; 1.0 in the run-up wait, the death freeze, pause, count-in, end screen, and on leaving the scene.
+- Real time, not run time: the frame governor (a ×1.30 delta would have read every frame as 21.7 ms and blurred the 3D to its minimum), `hud.gd`, `ui/ui.gd`. Sound effects rise with the speed only with `pitch_lock` false.
+- The speed is on every black box clock line, a `speed x1.14 at bar N` line per step, `DEATH`/`REWIND`, and the dev readout (`x1.14` after the 3D scale).
+
+**The proof (section 4, headless, 2026-12-13):**
+
+| Check | Result |
+|---|---|
+| Layout HASHes laps 0–9, both lap-0 variants | **all 11 unchanged** (lap 0 new `0302f736…`, grad `cfe69d3e…`, laps 1–9 as before) — `verdicts.json` still valid, no `LAYOUT_VERSION` bump |
+| Validator bot, `fps=60`, ramp on, lap 0 → lap 2 (new and grad) | **0 deaths both**, reached 1 172 m at ×1.26 in 264 s real time; seam into lap 1: step 1.00 frames' worth, 0 negative |
+| Human bot, 8 seeds, 3 lives, ramp off / on | median distance **637 / 636.5 m** (real time to get there 187 / 166 s) |
+| Human bot, 8 seeds, no lives, lap 0, ramp off / on | median deaths **3 / 1** |
+| Rewind: die at ×1.14 (bar 53) | lands at the checkpoint (bar 39) at **×1.12**, steps back up on the downbeats; clock vs song −30 / −35 ms at +0.5 s |
+| Pitch lock (`tools/pitch_check.gd`) | FFT 512 = a semitone off (out); 1024 and 2048 keep the key exactly; delay = one whole window (1024 → 21 ms at 48 kHz); ~6 % of one Mac core on the audio thread |
+| Pack | `levels/speed_ramp.json` ships byte for byte (checked in an iOS `--export-pack`) |
+
+**Read the bot numbers honestly:**
+- **The human bot cannot say whether it is harder.** It dies at its own known blind spots (the bar-63 orbiter on all 16 lap runs, then bars 70 / 77) — gaps in its planning, not slow reactions, and they do not move with the speed. Its 0.2 s reaction is now REAL seconds (×rate in song time); before, it would have sped up with the song. **The phone is the judge of "harder".**
+- **Clock vs song cannot be judged headless.** The Dummy audio driver is not clocked: its song falls ~4 % behind real time even at ×1.0, ~10 % with the pitch lock (measured, 40 s each). That is the −13.6 s "audio drift" in the validator's seam line and the −230 ms 2 s after a rewind. The phone's black box (`0.5s after seek` / `2.0s after seek` lines, now with `x1.14`) is the real ±30 ms check.
+- **Not measured: the phone cost of the pitch lock.** It runs on the audio thread, not the frame's; the readout must stay a flat 16.7.
+
+**NEXT (Milko, phone — needs a cable build, brief section 5):**
+1. Play from PLAY. Does 0 m feel faster? Does it feel harder by 400–800 m? Any moment the hazards feel off the beat (the 21 ms lock delay is compensated — say if it feels early or late)?
+2. Listen: does the song sound clean with the lock (FFT 1024)? A/B on the Mac first: `../the-last-game-build/pitch_check/` has `clip_x1.00.wav`, `clip_x1.20_nolock.wav` and `clip_x1.20_lock_fft512/1024/2048.wav` (12 s each). If 1024 sounds rough and 2048 clean → Code changes `SpeedRamp.LOCK_FFT` (two lines). If the rising pitch sounds better → `"pitch_lock": false`.
+3. Die past 400 m: the readout shows the speed drop to the checkpoint's and climb again; the frame readout stays 16.7.
+4. Tune in `levels/speed_ramp.json`, one number at a time (start / step / every_bars / cap — the brief's "How Milko tunes it"). Open from the brief: a new player's first lap also starts at ×1.08 (give them 1.0 if friends die too early); old bests were set on the slower run (season 1 rules).
+- **Still open from 2026-10-24** (the list below): retune the sound effects to A-flat minor, the share dSYM, a real app icon, the TestFlight link in `ShareCard.LINK`.
+
+**Step 6 reminder for Code:** said to Milko 2026-12-12: "Ssshh im playing a game".
+
+### (2026-10-24) STEP 5 BUILT AND PASSED ON THE PHONE — FRIENDS TEST IT TODAY, THEN CLOSE STEP 5
 
 **Today (Milko):** a couple of friends play and give feedback → if one shares without being asked, **step 5 is done** (tick it in `docs/ROADMAP.md`). Their feedback = the first fixes.
 
@@ -30,7 +72,7 @@
 
 **Settled 2026-10-24:** the roast lines — Milko keeps all of them, random within the right situation (`prototype/roast.gd`). **Godot runs only with `--headless`** (hook `.claude/hooks/block-godot-window.sh`; renderer jobs batched, `ALLOW_WINDOW=1`, announced to Milko first). The dev tools follow the build (`Progress.UNLOCK_ALL`: off in `--export-release`).
 
-**Step 6 reminder for Code:** when step 6 starts, say to Milko: **"Ssshh im playing a game"** (his campaign; he knows the rest). Step 6 also has: an Instagram and a TikTok account for the game.
+**Step 6 reminder for Code:** when step 6 starts, say to Milko: **"Ssshh im playing a game"** (his campaign; he knows the rest) — said 2026-12-12. Step 6 also has: an Instagram and a TikTok account for the game.
 
 **Open (not blocking):** delete the two unused grey building models (`assets/models/building_tall*`, `building_stacked*`)?
 
