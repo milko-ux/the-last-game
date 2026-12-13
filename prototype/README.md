@@ -2,7 +2,30 @@
 
 ## Where we are (2026-12-13) — start here
 
-### START HERE (2026-12-13): STEP 6 — THE SPEED RAMP BUILT (brief sections 0–4), PHONE TEST NEXT
+### START HERE (2026-12-13, later): THE PHONE TEST MOVES TO ANDROID (Nothing Phone 3) — CABLE APP INSTALLED
+
+**Milko's iPhone is broken.** The speed ramp's phone test (the block below, its NEXT list) now runs on his **Nothing Phone 3** (model A024, Android 15, Snapdragon, Adreno 825 GPU, 2800×1260, 120 Hz). Pitch lock on, FFT 1024 (unchanged).
+
+**Set up 2026-12-13 (all on this Mac, nothing in the repo but the preset):**
+- `export_presets.cfg` gains **preset "Android"** (`preset.2`): the prebuilt template (no Gradle), arm64 only, package `se.karrot.thelastgame` (same as iOS — free for sideloading; **ask Milko before the first Google Play upload, it locks the package name forever**), permissions INTERNET (Talo) + VIBRATE (haptics), immersive, the iOS preset's include/exclude filters (talo.cfg in, models' sources / docs / addons / MP3s out).
+- JDK 17: `brew install openjdk@17` → `/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home`, set as Godot's `export/android/java_sdk_path` (editor settings).
+- Android SDK at `~/Library/Android/sdk` (Godot's `android_sdk_path`): `brew install --cask android-commandlinetools`, then `sdkmanager --sdk_root=$HOME/Library/Android/sdk "platform-tools" "build-tools;36.1.0"` (36.1.0 = what Godot 4.7.1's template asks for). Licences accepted by Milko 2026-12-13.
+- Debug keystore: `~/Library/Application Support/Godot/keystores/debug.keystore` (alias `androiddebugkey`, password `android` — Godot's defaults), made with the JDK's `keytool`.
+
+**Build + install (the cable app):**
+```
+godot --headless --path . --export-debug "Android" ../the-last-game-build/android/TheLastGame.apk
+~/Library/Android/sdk/platform-tools/adb install -r ../the-last-game-build/android/TheLastGame.apk
+```
+41 MB, signed, debuggable; `levels/speed_ramp.json` packed byte for byte. **Installed on the phone 2026-12-13** (USB debugging authorised for this Mac).
+
+**First boot on the phone (logcat, 2026-12-13):** Compatibility renderer on OpenGL ES 3.2; first launch → straight into a run; lap 0 loaded from the shipped verdicts (validate 0.0 s); prewarm 4.1 s (cold shader cache, frames up to 518 ms during it — first launch only?); then a **flat 16.7 ms**. Three `share.gdextension` errors at start: the share sheet is iOS-only code, **SHARE does nothing on Android** (the game says "share sheet off" and carries on). An Android share sheet is a job of its own.
+
+**The black box on Android:** no Files app step — `adb exec-out run-as se.karrot.thelastgame cat files/blackbox.log` (works because the cable app is debuggable). Live log: `adb logcat godot:V '*:S'`.
+
+**NEXT (Milko, on the Nothing Phone):** the speed-ramp list below (NEXT 1–4), from PLAY. Then Code reads the black box over the cable. Watch for: is the prewarm's stutter there on the second launch too? Android's sound delay differs from the iPhone's — do hazards feel on the beat?
+
+### (2026-12-13) STEP 6 — THE SPEED RAMP BUILT (brief sections 0–4), PHONE TEST NEXT
 
 **The plan is `docs/ROADMAP.md`. Read it first; finish a step's "done when" before the next step.**
 
@@ -20,7 +43,7 @@
 
 **What it does:** the whole run plays like a fast-forward by a rate r — the song clock, the music (`pitch_scale`), and `Engine.time_scale` (the player, jumps, creature, camera) together, so everything stays on the beat and the course is the same one, only sooner. r = ×1.08 at 0 m, +0.01 every 8 bars (64 m), cap ×1.30 at 1 408 m (`godot --headless --path . -s tools/speed_table.gd` prints the curve). The song keeps its key (the pitch lock). A rewind lands at the checkpoint's speed: r is a function of the run bar, the same for every player (fair for the board).
 
-**Commits (local, NOT pushed):** `64b5dfa` s0 the brief · `c679d61` s1 the ramp as a pure function · `e7b6490` s2 the clock warp, music, game speed · `1af97dc` s3 the pitch lock · s4 the proof + these notes.
+**Commits (pushed by Milko 2026-12-13):** `64b5dfa` s0 the brief · `c679d61` s1 the ramp as a pure function · `e7b6490` s2 the clock warp, music, game speed · `1af97dc` s3 the pitch lock · s4 the proof + these notes.
 
 **Where things are:**
 - `levels/speed_ramp.json` — Milko's five knobs (start / step / every_bars / cap / pitch_lock). **Its own file, not `curriculum.json`** (Milko 2026-12-13): the curriculum is hashed into the verdicts' fingerprint, so tuning it there would make the phone re-check every lap (the 6.5 s load). Tuning this file needs NO `lap_stats.gd` re-run.

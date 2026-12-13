@@ -79,8 +79,12 @@ Godot 4.7.1 lives at `/Users/benim/Downloads/Godot.app/Contents/MacOS/Godot` —
 ```
 tools/package_web.sh                     # export + zip (preset "Web (Phase R)"), refuses a stale zip
 godot --headless --path . --export-debug "iOS" ../the-last-game-build/ios/TheLastGame.ipa   # the iPhone app: an Xcode project (roadmap step 2)
+godot --headless --path . --export-debug "Android" ../the-last-game-build/android/TheLastGame.apk   # the Android cable app (Nothing Phone 3, 2026-12-13)
+~/Library/Android/sdk/platform-tools/adb install -r ../the-last-game-build/android/TheLastGame.apk   # install over USB
 tools/serve.py tls                       # HTTPS on the LAN, port 8443, self-signed
 ```
+
+**Android toolchain** (2026-12-13): JDK 17 from `brew install openjdk@17` (Godot editor setting `export/android/java_sdk_path`), SDK at `~/Library/Android/sdk` (platform-tools + build-tools 36.1.0), Godot's debug keystore in `~/Library/Application Support/Godot/keystores/`. The Android preset uses the prebuilt template (no Gradle). The share sheet (`native/share/`) is iOS-only: SHARE does nothing on Android. The black box: `adb exec-out run-as se.karrot.thelastgame cat files/blackbox.log`.
 
 Builds are written to `../the-last-game-build/` — **outside the project on purpose.** A build folder inside `res://` is scanned by Godot, so the next export packs the previous export's icons into itself.
 
