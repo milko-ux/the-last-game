@@ -62,12 +62,6 @@ static func pitch_lock() -> bool:
 	return bool(config()["pitch_lock"])
 
 
-# The first run bar of the step that `run_bar` is in: a rate only ever
-# changes on that bar's downbeat.
-static func is_step_start(run_bar: int) -> bool:
-	return run_bar >= 1 and (run_bar - 1) % int(config()["every_bars"]) == 0
-
-
 # "x1.14" -- the black box and the dev readout.
 static func label(r: float) -> String:
 	return "x%.2f" % r

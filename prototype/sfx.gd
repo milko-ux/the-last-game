@@ -19,6 +19,7 @@ extends Node
 # silences these and leaves the music playing.
 # ============================================================
 
+const SpeedRamp := preload("res://prototype/speed_ramp.gd")
 const DIR := "res://assets/audio/sfx/"
 # Level in the mix (make_sfx.py normalises every file to -3 dBFS and its
 # preview reads these numbers: keep the `"name": dB,  # dB` form).
@@ -67,6 +68,11 @@ func play(name: String, pitch: float = 1.0) -> void:
 	var p: AudioStreamPlayer = voices[i]
 	var jitter: float = PITCH_JITTER.get(name, 0.0)
 	p.pitch_scale = pitch * (1.0 + randf_range(-jitter, jitter))
+	# The speed ramp: with the pitch lock OFF the song rises with its speed,
+	# so the effects rise with it and stay in its key. With the lock on the
+	# song keeps its key, and so do they.
+	if not SpeedRamp.pitch_lock():
+		p.pitch_scale *= BeatClock.rate
 	p.play()
 
 

@@ -25,6 +25,7 @@ const Press := preload("res://prototype/press.gd")
 const Looks := preload("res://prototype/looks.gd")
 const Scarf := preload("res://prototype/scarf.gd")
 const TimeOfDay := preload("res://prototype/time_of_day.gd")
+const SpeedRamp := preload("res://prototype/speed_ramp.gd")
 
 # Lives come from the level's knobs (Rules.lives(): 0 on level 1, 3 from
 # level 2). Out of lives = the death screen, then back to level 1.
@@ -276,6 +277,7 @@ func _ready() -> void:
 # few milliseconds; without one it is validated there, behind the bar).
 func _ready_endless() -> void:
 	BeatClock.set_endless(true)
+	BeatClock.ramp = SpeedRamp.enabled     # the speed ramp (prototype/speed_ramp.gd)
 	var stream: AudioStream = load(BeatClock.ENDLESS_MUSIC)
 	BeatClock.set_loop(stream)
 	music.stream = stream
@@ -1015,13 +1017,18 @@ func _process(delta: float) -> void:
 	if state != State.DEAD:
 		motion.animate_notes(field.notes, player.position)
 	_update_hud()
+	# THE SPEED RAMP: the whole game runs at the song's rate while playing,
+	# so the player, jumps, the creature and the camera move with the song
+	# (BeatClock.rate). Everything else -- the run-up wait, the death
+	# freeze, pause and its count-in, the end screen -- is real time.
+	Engine.time_scale = BeatClock.rate if state == State.RUN else 1.0
 
 
 func _tick_run(delta: float) -> void:
 	# The frame governor (frame_governor.gd): the 3D scale that holds 60 on
 	# a warm phone. Not under the probe or a look's own scale.
 	if _governor != null and _probe == null and not _url_look.has("scale"):
-		var sc := _governor.tick(delta)
+		var sc := _governor.tick(delta / maxf(Engine.time_scale, 0.0001))   # real frame time: a sped-up delta is not a slow frame
 		if not is_equal_approx(sc, get_viewport().scaling_3d_scale):
 			apply_render_scale(sc)
 			FrameMeter.note("3D scale %.2f" % sc)
@@ -1277,8 +1284,8 @@ func _log_death(cause: Dictionary, t: float, ht: float, z_back: float) -> void:
 	BlackBox.record("death at bar %d (%s) z %.1f  %s" % [BeatClock.current_bar(), cause["kind"], p.z, BeatClock.clock_vs_song()])
 	if FrameMeter.active:
 		FrameMeter.trace_frames(150, "death at bar %d" % BeatClock.current_bar())
-	print("DEATH t=%.3f bar=%d beat=%d phase=%.2f player=(%.2f, %.2f, %.2f) on_ground=%s killer=%s at=(%.2f, %.2f, %.2f) rules_lethal_here=%s z_back=%.2f between_camera_and_player=%s" % [
-		t, BeatClock.bar_at(t), BeatClock.beat_in_bar_at(ht) + 1, BeatClock.beat_phase_at(ht),
+	print("DEATH t=%.3f bar=%d speed=%s beat=%d phase=%.2f player=(%.2f, %.2f, %.2f) on_ground=%s killer=%s at=(%.2f, %.2f, %.2f) rules_lethal_here=%s z_back=%.2f between_camera_and_player=%s" % [
+		t, BeatClock.bar_at(t), SpeedRamp.label(BeatClock.rate), BeatClock.beat_in_bar_at(ht) + 1, BeatClock.beat_phase_at(ht),
 		p.x, p.y, p.z, player.on_ground, cause["kind"], kp.x, kp.y, kp.z, rules_here, z_back,
 		"none" if between.is_empty() else ",".join(between)])
 
@@ -1429,6 +1436,7 @@ func pause_run() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_EXIT_TREE:
 		RenderingServer.render_loop_enabled = true    # never leave the game undrawn
+		Engine.time_scale = 1.0                       # ...nor sped up (the speed ramp)
 		return
 	if what != NOTIFICATION_APPLICATION_FOCUS_OUT and what != NOTIFICATION_APPLICATION_PAUSED:
 		return
@@ -1595,8 +1603,8 @@ func _rewind() -> void:
 	var t_d := Time.get_ticks_usec()
 	var z_back := BeatClock.z_at(t)
 	# Permanent log, like DEATH: where the song and the world went back to.
-	print("REWIND t=%.3f lap=%d bar=%d audio=%.3f z_back=%.2f player=(%.2f, %.2f) checkpoint_bar=%d lives=%s" % [
-		t, BeatClock.lap_at(t), BeatClock.bar_at(t), BeatClock.local_t(t), z_back, x, z,
+	print("REWIND t=%.3f lap=%d bar=%d speed=%s audio=%.3f z_back=%.2f player=(%.2f, %.2f) checkpoint_bar=%d lives=%s" % [
+		t, BeatClock.lap_at(t), BeatClock.bar_at(t), SpeedRamp.label(BeatClock.rate), BeatClock.local_t(t), z_back, x, z,
 		int(checkpoint.get("bar", 0)), str(lives) if lives_enabled() else "off"])
 	rig.set_window(z_back)
 	var t_e := Time.get_ticks_usec()

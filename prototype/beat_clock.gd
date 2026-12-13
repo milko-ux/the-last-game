@@ -1,5 +1,6 @@
 extends Node
 const BlackBox := preload("res://prototype/blackbox.gd")
+const SpeedRamp := preload("res://prototype/speed_ramp.gd")
 # ============================================================
 # BEAT CLOCK (autoload `BeatClock`) — the one source of truth for
 # "where are we in the song?".
@@ -83,6 +84,26 @@ var loop_bars := 0
 var loop_first_beat := 0
 var loop_beats := 0
 var beatmap_path := BEATMAP_PATH   # (read by the verdict cache key)
+
+# ------------------------------------------------------------
+# THE SPEED RAMP (step 6, prototype/speed_ramp.gd). The run plays like a
+# fast-forward by `rate`: song time advances `rate` song-seconds per real
+# second, the music plays at pitch_scale = rate, and the run scene sets
+# Engine.time_scale = rate while playing. Nothing positions itself any
+# differently: every beat, bar, z and hazard is still a function of song
+# time, so the course is the same one, only sooner.
+#
+# The rate is a pure function of the run bar (SpeedRamp.run_speed). It
+# changes ONLY on a downbeat (_process) and is set first thing by start()
+# and seek(), for the bar they land on; preroll() plays the silent song
+# at the rewind bar's rate. A change REBASES the system-clock reference
+# (_set_rate), so song time never jumps. Everything measured in real
+# seconds (the frame delta, the mix and output latency) is turned into
+# song seconds by multiplying by the rate where it meets song time.
+# `ramp` is on for the endless run when SpeedRamp.enabled (the game; the
+# tools and the dev level select switch it off: rate 1.0).
+var ramp := false
+var rate := 1.0
 
 # Hazards run this much BEHIND the audio clock so the visual hit lands
 # with the transient you actually hear (audio output tends to be later
@@ -265,6 +286,8 @@ func set_start_offset(t: float) -> void:
 # standard run-up whatever this run's own start offset is.
 func set_endless(on: bool) -> void:
 	endless = on
+	if not on:
+		ramp = false
 	if on:
 		set_tempo(1.0)
 		z_origin_t = ENDLESS_Z_ORIGIN_S
@@ -315,7 +338,14 @@ func _fold_bar(bar: int) -> Vector2i:
 func heard_time() -> float:
 	if _player == null or not _player.playing:
 		return -1.0
-	return _player.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+	return _heard()
+
+
+# The playback position is in song seconds; the time since the last mix
+# and the output latency are real seconds, which carry `rate` song
+# seconds each.
+func _heard() -> float:
+	return _player.get_playback_position() + rate * (AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency())
 
 
 # The clock and the song in one line for the black box -- and the audio
@@ -328,8 +358,8 @@ func heard_time() -> float:
 #   delay d     _time_delay as the last start / seek computed it (raw: before the clamp)
 #   pos e       the player's raw playback position
 func clock_vs_song() -> String:
-	return "clock %.2f (local %.2f) heard %.2f drift %+d ms (base %+d)  mix -%.2f/%+.2f lat %.3f delay %+.2f (raw %+.2f) pos %.2f" % [
-		song_time(), local_t(song_time()), heard_time(), int(audio_drift_ms()), int(_drift_base * 1000.0),
+	return "%s clock %.2f (local %.2f) heard %.2f drift %+d ms (base %+d)  mix -%.2f/%+.2f lat %.3f delay %+.2f (raw %+.2f) pos %.2f" % [
+		SpeedRamp.label(rate), song_time(), local_t(song_time()), heard_time(), int(audio_drift_ms()), int(_drift_base * 1000.0),
 		AudioServer.get_time_since_last_mix(), AudioServer.get_time_to_next_mix(), AudioServer.get_output_latency(), _time_delay, _time_delay_raw,
 		_player.get_playback_position() if _player != null else -1.0]
 
@@ -339,8 +369,7 @@ func clock_vs_song() -> String:
 func audio_drift_ms() -> float:
 	if _player == null or not _player.playing:
 		return 0.0
-	var heard := _player.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
-	var d := heard - local_t(_raw_time())
+	var d := _heard() - local_t(_raw_time())
 	if loop_len > 0.0 and endless:
 		d = fposmod(d + loop_len * 0.5, loop_len) - loop_len * 0.5
 	return d * 1000.0
@@ -364,6 +393,8 @@ func _output_delay() -> float:
 
 func start(stream_player: AudioStreamPlayer) -> void:
 	_player = stream_player
+	rate = rate_for(start_offset)
+	_apply_pitch(rate)
 	_base_t = start_offset
 	_smooth_t = start_offset
 	_paused = false
@@ -406,7 +437,12 @@ func preroll(t: float, freeze_s: float) -> void:
 		return
 	_volume_db = _player.volume_db
 	_player.volume_db = -80.0
-	var from := maxf(t - freeze_s, 0.0)
+	# The freeze lasts freeze_s REAL seconds (the run scene holds
+	# Engine.time_scale at 1.0 in it) and the silent song plays them at the
+	# rewind bar's rate, so it starts freeze_s x that rate before t.
+	var r := rate_for(t)
+	_apply_pitch(r)
+	var from := maxf(t - freeze_s * r, 0.0)
 	if _player.playing and not _player.stream_paused:
 		_player.seek(local_t(from))
 	else:
@@ -414,12 +450,14 @@ func preroll(t: float, freeze_s: float) -> void:
 		_player.play(local_t(from))
 	_preroll_t = t
 	BlackBox.seeks += 1
-	BlackBox.record("preroll to %.1f (song from %.2f)  before: %s" % [t, from, clock_vs_song()])
+	BlackBox.record("preroll to %.1f %s (song from %.2f)  before: %s" % [t, SpeedRamp.label(r), from, clock_vs_song()])
 
 
 func seek(t: float) -> void:
 	if _player == null:
 		return
+	rate = rate_for(t)
+	_apply_pitch(rate)
 	_base_t = t
 	_smooth_t = t
 	_paused = false
@@ -430,7 +468,7 @@ func seek(t: float) -> void:
 	# clock (and with it the lap) to the run time asked for.
 	var t0 := Time.get_ticks_usec()
 	BlackBox.seeks += 1
-	BlackBox.record("seek to %.1f (%s)  heard %.2f" % [t, "prerolled" if _preroll_t >= 0.0 else "restart", heard_time()])
+	BlackBox.record("seek to %.1f %s (%s)  heard %.2f" % [t, SpeedRamp.label(rate), "prerolled" if _preroll_t >= 0.0 else "restart", heard_time()])
 	_since_seek = 0.0
 	_seek_checks_done = 0
 	if _preroll_t >= 0.0 and absf(_preroll_t - t) < 0.001:
@@ -463,6 +501,43 @@ func stop() -> void:
 	set_process(false)
 	if _player != null:
 		_player.stop()
+	rate = 1.0
+	_preroll_t = -1.0
+	Engine.time_scale = 1.0          # never leave the game sped up (the menu, the next scene)
+
+
+# The speed for the bar time t falls in: the ramp's in an endless run
+# with the ramp on, 1.0 otherwise.
+func rate_for(t: float) -> float:
+	return SpeedRamp.run_speed(bar_at(t)) if ramp and endless else 1.0
+
+
+func _apply_pitch(r: float) -> void:
+	if _player != null:
+		_player.pitch_scale = r
+
+
+# A new rate while the clock runs (a step's downbeat). The system-clock
+# reference is rebased to now -- song time so far stays exactly where it
+# is, only its slope changes -- and the audio-drift follower is told the
+# measured gap moved by the change itself (the latency terms are scaled by
+# the rate), so a step never reads as drift: the iPhone reports a constant
+# -1.37 s there, which x 0.01 would otherwise be a 14 ms "drift" a step.
+func _set_rate(r: float) -> void:
+	if is_equal_approx(r, rate):
+		return
+	var d0 := audio_drift_ms() / 1000.0
+	var now := Time.get_ticks_usec()
+	var elapsed := (now - _time_begin) / 1_000_000.0
+	_base_t += rate * maxf(0.0, elapsed - _time_delay)
+	_time_delay = maxf(0.0, _time_delay - elapsed)
+	_time_begin = now
+	rate = r
+	_apply_pitch(r)
+	var moved := audio_drift_ms() / 1000.0 - d0
+	_drift_base += moved
+	_drift_lp += moved
+	BlackBox.record("speed %s at bar %d" % [SpeedRamp.label(r), current_bar()])
 
 
 func running() -> bool:
@@ -484,20 +559,22 @@ func song_time() -> float:
 # follows. Nothing positions itself from this directly.
 func _raw_time() -> float:
 	var t := (Time.get_ticks_usec() - _time_begin) / 1_000_000.0
-	return _base_t + max(0.0, t - _time_delay)
+	return _base_t + rate * maxf(0.0, t - _time_delay)
 
 
-func _advance(delta: float) -> void:
+# `wall` is the frame's REAL seconds (see _process): the song moves
+# rate x that, whatever Engine.time_scale the run scene has set.
+func _advance(wall: float) -> void:
 	var raw := _raw_time()
 	if raw <= _base_t:
 		_smooth_t = raw          # still waiting out the output latency
 		return
-	_smooth_t += delta
+	_smooth_t += wall * rate
 	var err := raw - _smooth_t
 	if absf(err) > CLOCK_SNAP_S:
 		_smooth_t = raw
 	else:
-		_smooth_t += err * (1.0 - exp(-delta / CLOCK_CORRECT_TAU_S))
+		_smooth_t += err * (1.0 - exp(-wall / CLOCK_CORRECT_TAU_S))
 
 
 # The clock hazards read. Same clock, shifted by the sync offset.
@@ -731,8 +808,11 @@ func _resync_indices() -> void:
 
 
 func _process(delta: float) -> void:
+	# The frame's real seconds: Engine.time_scale (the speed ramp, set by
+	# the run scene) scales every node's delta, this clock's included.
+	var wall := delta / maxf(Engine.time_scale, 0.0001)
 	if _seek_checks_done < SEEK_CHECKS_S.size() and _running:
-		_since_seek += delta
+		_since_seek += wall
 		if _since_seek >= float(SEEK_CHECKS_S[_seek_checks_done]):
 			BlackBox.record("%.1fs after seek: %s" % [_since_seek, clock_vs_song()])
 			_seek_checks_done += 1
@@ -740,10 +820,10 @@ func _process(delta: float) -> void:
 		return
 	var before := _smooth_t
 	if endless:
-		_follow_audio(delta)
-	_advance(delta)
+		_follow_audio(wall)
+	_advance(wall)
 	if endless:
-		_watch_seam(_smooth_t - before, delta)
+		_watch_seam(_smooth_t - before, wall * rate)
 	var b := current_beat()
 	if b != _prev_beat:
 		if b > _prev_beat:
@@ -752,6 +832,10 @@ func _process(delta: float) -> void:
 	var bar := current_bar()
 	if bar != _prev_bar:
 		if bar > _prev_bar:
+			# The speed ramp steps only here, on a downbeat (never while the
+			# silent song is pre-rolled to a rewind: that is the rewind's rate).
+			if ramp and endless and _preroll_t < 0.0:
+				_set_rate(SpeedRamp.run_speed(bar))
 			downbeat.emit(bar)
 		_prev_bar = bar
 		var sec := section_of_bar(bar) if bar > 0 else 0
@@ -790,7 +874,7 @@ func _watch_seam(step: float, delta: float) -> void:
 
 # See AUDIO DRIFT at the top. Moves the system-clock reference (which the
 # smoothed clock then follows on its own), never the smoothed time itself.
-func _follow_audio(delta: float) -> void:
+func _follow_audio(delta: float) -> void:   # delta: real seconds
 	if _player == null or not _player.playing or _raw_time() <= _base_t:
 		return
 	if AudioServer.get_driver_name() == "Dummy":

@@ -86,6 +86,7 @@ const PAUSE_SIZE := 66.0                 # 48 pt on the phone
 
 
 func _process(delta: float) -> void:
+	delta /= maxf(Engine.time_scale, 0.0001)   # real time: the HUD never speeds up with the run (the speed ramp)
 	shield_pop = maxf(0.0, shield_pop - delta * 2.5)
 	_t += delta
 	if shield_armed and endless and not paused and not end_shown:

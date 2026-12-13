@@ -175,6 +175,7 @@ func _finish_name_edit() -> void:
 
 
 func _process(delta: float) -> void:
+	delta /= maxf(Engine.time_scale, 0.0001)   # real time: the touch controls never speed up with the run (the speed ramp)
 	# The name field only ever exists on the menu.
 	if _editing_name and not showing_menu:
 		_finish_name_edit()

@@ -74,6 +74,14 @@ var naive_done := false
 var last_deaths := 0
 var death_bars := []
 var t_wall0 := 0
+# The speed ramp (ramp=1): one SPEED line per change, and the clock against
+# the song 0.5 s and 2 s (real time) after every rewind -- the black box's
+# seek checks, which only a dev build arms.
+const REWIND_CHECKS_MS := [500, 2000]
+var _seen_rate := 0.0
+var _was_dead := false
+var _rewind_ms := -1
+var _rewind_checks := 0
 var min_fps := 999
 # Monolith coverage (2026-09-23, the "empty black between" report): per
 # frame, how many monoliths are in the fade-visible range on each side;
@@ -104,6 +112,7 @@ func _process(_delta: float) -> bool:
 	if test.state == test.State.WAIT:
 		test.start_now()
 		return false
+	_watch_speed()
 	if start_bar > 0 and not _started_at_bar and test.state == test.State.RUN:
 		# Jump in at bar N the way a checkpoint rewind would.
 		_started_at_bar = true
@@ -138,6 +147,8 @@ func _process(_delta: float) -> bool:
 			print("AUTOPLAY endless mode=%s seed=%d start_lap=%d laps=%d grad=%s deaths=%d at_bars=%s notes=%d lap_reached=%d run_s=%.0f min_fps=%d" % [
 				mode, seed, start_lap, laps, grad, test.deaths, str(death_bars), test.notes, clock.current_lap(),
 				clock.song_time() - clock.start_offset, min_fps])
+			print("AUTOPLAY ramp=%s distance=%d m speed_at_end=x%.2f wall_s=%.0f" % [
+				"on" if clock.ramp else "off", test.distance_m, clock.rate, (Time.get_ticks_msec() - t_wall0) / 1000.0])
 			return true
 		return false
 	if done:
@@ -845,3 +856,18 @@ func _print_leash() -> void:
 		return
 	print("LEASH over the run: max foot-to-hip as drawn %.4f (planted %.4f) of reach %.4f; unclamped worst %.4f" % [
 		c.max_reach_seen(), c.max_reach_planted(), c.reach(), c.max_raw()])
+
+
+func _watch_speed() -> void:
+	if test.state == test.State.RUN and not is_equal_approx(clock.rate, _seen_rate):
+		_seen_rate = clock.rate
+		print("SPEED x%.2f at bar %d (song %.2f, %d m, time_scale %.2f)" % [clock.rate, clock.current_bar(),
+			clock.song_time(), test.distance_m, Engine.time_scale])
+	var dead: bool = test.state == test.State.DEAD
+	if _was_dead and not dead:
+		_rewind_ms = Time.get_ticks_msec()
+		_rewind_checks = 0
+	_was_dead = dead
+	if _rewind_ms >= 0 and _rewind_checks < REWIND_CHECKS_MS.size() and Time.get_ticks_msec() - _rewind_ms >= int(REWIND_CHECKS_MS[_rewind_checks]):
+		print("REWIND CHECK +%.1fs %s  time_scale %.2f" % [float(REWIND_CHECKS_MS[_rewind_checks]) / 1000.0, clock.clock_vs_song(), Engine.time_scale])
+		_rewind_checks += 1
