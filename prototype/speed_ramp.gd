@@ -62,6 +62,19 @@ static func pitch_lock() -> bool:
 	return bool(config()["pitch_lock"])
 
 
+# THE PITCH LOCK (section 3): an AudioEffectPitchShift on the music bus at
+# 1 / rate keeps the song in its key (A-flat minor). Its FFT window is a
+# trade: smaller = less delay, rougher sound. Measured with
+# tools/pitch_check.gd (2026-12-13): 512 put the song a semitone off (too
+# small for the bass), 1024 and 2048 kept the key exactly; the delay is
+# one whole window (512 -> 550 samples, 1024 -> 1056, 2048 -> 2090), not
+# the textbook three quarters. 1024 = 21 ms at the iPhone's 48 kHz. The
+# clock adds this delay (BeatClock._lock_latency) so the picture stays on
+# the beat. Change both lines together.
+const LOCK_FFT := AudioEffectPitchShift.FFT_SIZE_1024
+const LOCK_FFT_SAMPLES := 1024
+
+
 # "x1.14" -- the black box and the dev readout.
 static func label(r: float) -> String:
 	return "x%.2f" % r

@@ -861,8 +861,9 @@ func _print_leash() -> void:
 func _watch_speed() -> void:
 	if test.state == test.State.RUN and not is_equal_approx(clock.rate, _seen_rate):
 		_seen_rate = clock.rate
-		print("SPEED x%.2f at bar %d (song %.2f, %d m, time_scale %.2f)" % [clock.rate, clock.current_bar(),
-			clock.song_time(), test.distance_m, Engine.time_scale])
+		print("SPEED x%.2f at bar %d (song %.2f, %d m, time_scale %.2f, music pitch_scale %.4f, pitch lock %s)" % [clock.rate, clock.current_bar(),
+			clock.song_time(), test.distance_m, Engine.time_scale, test.music.pitch_scale,
+			"on at %.4f, delay %.1f ms" % [clock._pitch_fx.pitch_scale, clock._lock_latency() * 1000.0] if clock._pitch_on else "off"])
 	var dead: bool = test.state == test.State.DEAD
 	if _was_dead and not dead:
 		_rewind_ms = Time.get_ticks_msec()

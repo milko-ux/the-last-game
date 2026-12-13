@@ -104,6 +104,12 @@ var beatmap_path := BEATMAP_PATH   # (read by the verdict cache key)
 # tools and the dev level select switch it off: rate 1.0).
 var ramp := false
 var rate := 1.0
+# The pitch lock (section 3, SpeedRamp.LOCK_FFT): our own pitch shift on
+# the song's bus, at 1 / rate, enabled for the whole of a run with the
+# ramp and pitch_lock on, disabled by stop(). Found again by identity, so
+# the bus (Progress makes it, it outlives the scene) only ever has one.
+var _pitch_fx: AudioEffectPitchShift = null
+var _pitch_on := false
 
 # Hazards run this much BEHIND the audio clock so the visual hit lands
 # with the transient you actually hear (audio output tends to be later
@@ -345,7 +351,7 @@ func heard_time() -> float:
 # and the output latency are real seconds, which carry `rate` song
 # seconds each.
 func _heard() -> float:
-	return _player.get_playback_position() + rate * (AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency())
+	return _player.get_playback_position() + rate * (AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency() - _lock_latency())
 
 
 # The clock and the song in one line for the black box -- and the audio
@@ -387,13 +393,14 @@ func audio_drift_ms() -> float:
 # it landed, 198 times). A run started from the menu's tap reads +0.05..0.09
 # and is unchanged by the clamp.
 func _output_delay() -> float:
-	_time_delay_raw = AudioServer.get_time_to_next_mix() + AudioServer.get_output_latency()
+	_time_delay_raw = AudioServer.get_time_to_next_mix() + AudioServer.get_output_latency() + _lock_latency()
 	return maxf(0.0, _time_delay_raw)
 
 
 func start(stream_player: AudioStreamPlayer) -> void:
 	_player = stream_player
 	rate = rate_for(start_offset)
+	_setup_pitch_lock()
 	_apply_pitch(rate)
 	_base_t = start_offset
 	_smooth_t = start_offset
@@ -504,6 +511,7 @@ func stop() -> void:
 	rate = 1.0
 	_preroll_t = -1.0
 	Engine.time_scale = 1.0          # never leave the game sped up (the menu, the next scene)
+	_pitch_lock_off()
 
 
 # The speed for the bar time t falls in: the ramp's in an endless run
@@ -515,6 +523,54 @@ func rate_for(t: float) -> float:
 func _apply_pitch(r: float) -> void:
 	if _player != null:
 		_player.pitch_scale = r
+	if _pitch_on:
+		_pitch_fx.pitch_scale = 1.0 / r
+
+
+# The song's bus and our pitch shift's slot on it (-1: not there).
+func _pitch_slot() -> Vector2i:
+	var bus := AudioServer.get_bus_index(_player.bus) if _player != null else -1
+	if bus < 0 or _pitch_fx == null:
+		return Vector2i(bus, -1)
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) == _pitch_fx:
+			return Vector2i(bus, i)
+	return Vector2i(bus, -1)
+
+
+func _setup_pitch_lock() -> void:
+	var want := ramp and endless and SpeedRamp.pitch_lock()
+	var slot := _pitch_slot()
+	if slot.x < 0:
+		_pitch_on = false
+		return
+	if slot.y < 0 and want:
+		if _pitch_fx == null:
+			_pitch_fx = AudioEffectPitchShift.new()
+			_pitch_fx.fft_size = SpeedRamp.LOCK_FFT
+			_pitch_fx.oversampling = 4
+		AudioServer.add_bus_effect(slot.x, _pitch_fx)
+		slot.y = AudioServer.get_bus_effect_count(slot.x) - 1
+	if slot.y >= 0:
+		AudioServer.set_bus_effect_enabled(slot.x, slot.y, want)
+	_pitch_on = want
+
+
+func _pitch_lock_off() -> void:
+	var slot := _pitch_slot()
+	if slot.y >= 0:
+		AudioServer.set_bus_effect_enabled(slot.x, slot.y, false)
+	if _pitch_fx != null:
+		_pitch_fx.pitch_scale = 1.0
+	_pitch_on = false
+
+
+# How much later the pitch lock makes the song heard, real seconds. Godot
+# skips the effect at a pitch of exactly 1.0 (no delay then).
+func _lock_latency() -> float:
+	if not _pitch_on or is_equal_approx(rate, 1.0):
+		return 0.0
+	return float(SpeedRamp.LOCK_FFT_SAMPLES) / AudioServer.get_mix_rate()
 
 
 # A new rate while the clock runs (a step's downbeat). The system-clock
@@ -527,6 +583,7 @@ func _set_rate(r: float) -> void:
 	if is_equal_approx(r, rate):
 		return
 	var d0 := audio_drift_ms() / 1000.0
+	var lat0 := _lock_latency()
 	var now := Time.get_ticks_usec()
 	var elapsed := (now - _time_begin) / 1_000_000.0
 	_base_t += rate * maxf(0.0, elapsed - _time_delay)
@@ -534,6 +591,9 @@ func _set_rate(r: float) -> void:
 	_time_begin = now
 	rate = r
 	_apply_pitch(r)
+	# A ramp that starts at 1.0 switches the lock's delay on at its first
+	# step: the clock waits it out once, like after a start.
+	_time_delay += maxf(0.0, _lock_latency() - lat0)
 	var moved := audio_drift_ms() / 1000.0 - d0
 	_drift_base += moved
 	_drift_lp += moved
