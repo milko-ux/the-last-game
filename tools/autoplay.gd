@@ -5,6 +5,7 @@ extends SceneTree
 #   godot --headless --path . -s tools/autoplay.gd -- bars=99 mode=validator
 #   godot --headless --path . -s tools/autoplay.gd -- bars=99 mode=human seed=3
 #   ... start_bar=17 maxdeaths=3      (jump in at bar 17, stop after 3 deaths)
+#   ... ramp=1                        (with the speed ramp, prototype/speed_ramp.gd; default x1.0)
 #
 # mode=validator  follows the plan the fairness validator found. It
 #                 must never die: every death is a place where the
@@ -185,6 +186,7 @@ func _setup() -> void:
 	Engine.max_fps = fps
 	Rules = load("res://prototype/rules.gd")
 	Rules.ENDLESS = endless
+	load("res://prototype/speed_ramp.gd").enabled = "ramp=1" in OS.get_cmdline_user_args()   # the speed ramp: off (x1.0) unless ramp=1
 	Rules.START_LAP = start_lap
 	Rules.LEVEL = level
 	_Fairness = load("res://prototype/fairness.gd")

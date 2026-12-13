@@ -269,6 +269,7 @@ func _setup() -> void:
 	AudioServer.set_bus_volume_db(0, -80.0)
 	var Rules: GDScript = load("res://prototype/rules.gd")
 	Rules.ENDLESS = endless
+	load("res://prototype/speed_ramp.gd").enabled = "ramp=1" in OS.get_cmdline_user_args()   # the speed ramp: off (x1.0) unless ramp=1
 	var progress = root.get_node_or_null("Progress")
 	if progress != null:
 		progress.save_enabled = false

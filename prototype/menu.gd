@@ -56,6 +56,7 @@ extends Node3D
 # ============================================================
 
 const Rules := preload("res://prototype/rules.gd")
+const SpeedRamp := preload("res://prototype/speed_ramp.gd")
 const Mats := preload("res://prototype/flat_mats.gd")
 const LapGen := preload("res://prototype/lap_gen.gd")
 const CameraRig := preload("res://prototype/camera_rig.gd")
@@ -520,6 +521,7 @@ func _play() -> void:
 		return
 	Rules.ENDLESS = true
 	Rules.START_LAP = 0
+	SpeedRamp.enabled = true    # the real run: the speed ramp (prototype/speed_ramp.gd)
 	_begin_loading()
 
 

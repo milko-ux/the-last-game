@@ -1,0 +1,14 @@
+{
+  "_comment": [
+    "THE SPEED RAMP (step 6, 2026-12-13): the run plays faster the further you go, like a fast-forward of the whole game (song, hazards, player, camera).",
+    "speed at run bar b = min(cap, start + step x floor((b - 1) / every_bars)). One bar = 8 m, so every_bars 8 = a step every 64 m.",
+    "start: the speed at 0 m (1.0 = the song's own 117.45 bpm). step: added per step. cap: the fastest it ever gets.",
+    "pitch_lock: true = the song keeps its key (A-flat minor) at any speed; false = it rises in pitch as it speeds up.",
+    "Its own file on purpose: levels/curriculum.json is part of the fairness verdicts' fingerprint, so a tweak there would make the phone re-check every lap (a slow load). This file is not. See the table: godot --headless --path . -s tools/speed_table.gd"
+  ],
+  "start": 1.08,
+  "step": 0.01,
+  "every_bars": 8,
+  "cap": 1.30,
+  "pitch_lock": true
+}

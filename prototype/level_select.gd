@@ -15,6 +15,7 @@ extends Node2D
 # ============================================================
 
 const Rules := preload("res://prototype/rules.gd")
+const SpeedRamp := preload("res://prototype/speed_ramp.gd")
 const RUN_SCENE := "res://prototype/track_test.tscn"
 const COLS := 6
 const ROWS := 5
@@ -86,6 +87,7 @@ func _input(event: InputEvent) -> void:
 	if _endless_rect.has_point(pos) and _loading_level == 0:
 		Rules.ENDLESS = true
 		Rules.START_LAP = 0
+		SpeedRamp.enabled = false   # the dev path plays at x1.0 (the speed ramp)
 		_begin_loading(-1)
 		return
 	for i in _rects.size():
@@ -104,6 +106,7 @@ func _tap(level: int) -> void:
 		return
 	Rules.ENDLESS = true
 	Rules.START_LAP = level - 1
+	SpeedRamp.enabled = false
 	_begin_loading(level)
 
 
