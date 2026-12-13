@@ -23,7 +23,19 @@ godot --headless --path . --export-debug "Android" ../the-last-game-build/androi
 
 **The black box on Android:** no Files app step — `adb exec-out run-as se.karrot.thelastgame cat files/blackbox.log` (works because the cable app is debuggable). Live log: `adb logcat godot:V '*:S'`.
 
-**NEXT (Milko, on the Nothing Phone):** the speed-ramp list below (NEXT 1–4), from PLAY. Then Code reads the black box over the cable. Watch for: is the prewarm's stutter there on the second launch too? Android's sound delay differs from the iPhone's — do hazards feel on the beat?
+**MILKO'S PHONE VERDICT (2026-12-13, Nothing Phone 3): the speed ramp PASSES.** "It feels faster, everything feels fine, actually a bit better than on the iPhone. The music sounds good, it speeds up a bit but that's fine." Died past 400 m; no stutter after a restart.
+
+**The black box agrees** (`adb exec-out run-as se.karrot.thelastgame cat files/blackbox.log`, 571 lines, 2 sessions):
+- Furthest bar 69 ≈ 550 m at **×1.16** (twice; both orbiter deaths). 29 deaths, all rewinding to the bar-40 checkpoint at its own **×1.12**, then stepping up on the downbeats (×1.13 at bar 41, ×1.14 at 49, …) — the ramp works exactly as designed.
+- Frames in the run: **average 16.9 ms, 3 of 224 two-second lines over 17.5** (the run's first second only). The pitch lock does not show in the frame time.
+- Sync: the audio drift sits at +9…+62 ms around the follower's own base (+21…+51) through every speed step and seek — no step or rewind moves it. The −1…−62 s "drift" values are the death freeze's preroll (expected).
+- Second launch: prewarm **1.1 s** (first launch 4.1 s): the shader cache works, as Milko felt.
+- A death loop at the bar-40 checkpoint: **12 deaths in ~16 s** at bar 40 (back edge), each ~1 s after the rewind, before he got through. Not a ramp bug (the checkpoint's place and time are the same as before; only the real time to react is 11 % shorter at ×1.12) — ask Milko if it felt unfair.
+- After a resume from the background (804 s) the song sat ~180 ms behind the clock for a second until the follower re-based. Watch for it; not fixed.
+
+**One Android gap, not felt yet:** Godot reports **no output latency on Android** (`lat 0.000` on every line; the iPhone reports its own), but Android's audio report (`adb shell dumpsys media.audio_flinger`) gave the game's track **~95 ms** latency. The game mixes at 44.1 kHz into the phone's 48 kHz, so Android resamples it and keeps it off the low-latency path. The picture may run up to ~95 ms ahead of the sound on this phone — Milko felt it as fine. If hazards ever feel ahead of the beat on Android (or with Bluetooth headphones, often 150–250 ms): first try `audio/driver/mix_rate=48000`, then an "audio offset" setting.
+
+**NEXT:** Milko decides whether the ramp's numbers stay (`levels/speed_ramp.json`) and the brief's open questions (×1.0 for a new player's first lap? old bests from the slower run). Still open: did the music's PITCH rise or only the tempo? (The lock should keep the key — "speeds up a bit" is expected.)
 
 ### (2026-12-13) STEP 6 — THE SPEED RAMP BUILT (brief sections 0–4), PHONE TEST NEXT
 
