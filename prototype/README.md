@@ -2,7 +2,15 @@
 
 ## Where we are (2026-12-14) — start here
 
-### START HERE (2026-12-14): THE INTERFACE IN DIRECTION C BUILT — MILKO JUDGES IT ON THE NOTHING PHONE; THEN THE iPHONE 0.11.0
+### START HERE (2026-12-14, late): 0.11.0 UPLOADED TO TESTFLIGHT — THE INTERFACE IN C PASSED ON THE PHONE
+
+**0.11.0 is uploaded** (2026-12-14 23:54, export-release, version 0.11.0 / build 0.11.0, `se.karrot.thelastgame`): the speed ramp, the play stats question, 3 lives from the first second, the interface in direction C. **Milko: add 0.11.0 (NOT 0.10.0) to the Friends group** once Apple has processed it.
+- **Milko's verdict on the Nothing Phone:** "Everything looks good now. Great update, feels clean and serious." His one note fixed (`5b0324f`): the scarf tag moved from over the creature's head to the right, on PLAY. Black box: menu flat 16.7 ms, mem 81 MB.
+- Both briefs closed: `STEP_6_BRIEF_UI_C.md` (sections 0–5) and `STEP_6_BRIEF_RETURNS.md` (sections 0–4).
+- **Parked:** a hat at 3 km (Milko asked 2026-12-14) waits for ROADMAP step 7 — the roadmap's hat is the golden top hat for the top 3; 3 km is ~5× the board's best (609 m).
+- **NEXT:** the testers play 0.11.0 → `python3 tools/returns.py` shows who comes back (next day / within a week). Then Google Play once the developer account is approved (AAB/Gradle, a release keystore, **ask Milko before the first upload — the package name locks**), the Android share sheet, store basics (a real icon, the privacy policy incl. the play stats, App Privacy / Data safety).
+
+### (2026-12-14) THE INTERFACE IN DIRECTION C BUILT — MILKO JUDGES IT ON THE NOTHING PHONE; THEN THE iPHONE 0.11.0
 
 **What happened 2026-12-14 (all local commits, nothing pushed since `255852e`):**
 - **0.10.0 uploaded to TestFlight (`c96f4af`) — stale:** the play stats question came right after it. Don't add 0.10.0 to the Friends group; **0.11.0 replaces it** (memory rule: plan the whole sequence before any upload).

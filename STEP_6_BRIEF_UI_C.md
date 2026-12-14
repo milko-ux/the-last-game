@@ -85,3 +85,16 @@ end screen too. Build it in the sections below, one commit each.
 - Then the iPhone 0.11.0: built and uploaded only after Milko's OK on the
   phone — the speed ramp, the stats question, 3 lives and the new interface in
   one build.
+
+**Proof (2026-12-14):** Milko on the Nothing Phone: "Everything looks good
+now. Great update, feels clean and serious." One note, fixed (`5b0324f`):
+the scarf tag over the creature's head took too much room — it sits on
+PLAY now, right-aligned, shorter. The phone's black box over his test:
+the menu a flat **16.7 ms**, `mem` **81 MB** (the new fonts cost nothing
+measurable). **0.11.0 uploaded to TestFlight 2026-12-14** (export-release,
+archive 0.11.0 / build 0.11.0, `se.karrot.thelastgame`). **Done.**
+
+Asked and parked (Milko 2026-12-14): a small hat at 3 km with a second
+tag. Waits for ROADMAP step 7 (outfits) — the roadmap's hat is already the
+golden top hat for the leaderboard's top 3, and 3 km is ~5× the best run
+on the board (609 m).
