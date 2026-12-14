@@ -11,7 +11,7 @@
 - Pushed by Milko (`255852e..2171537`).
 
 **WHAT'S LEFT OF STEP 6** (`docs/ROADMAP.md`; done when testers keep coming back and there are no known crashes), in order:
-1. **The logotype and the app icon** — started 2026-12-14 night (Milko: "I want to do it tonight"). The app still ships Godot's robot (`icon.svg`). From our own creature model rendered in Blender (headless) and Geist — no AI images. iOS needs 1024×1024, no transparency; Android an adaptive icon (foreground + background).
+1. **The logotype and the app icon — BUILT 2026-12-15** (`3231042`, `43e8064`). Milko designed them in the Claude desktop app from `docs/DESIGN_HANDOFF.md` (every brand and store piece with its size) and the creature renders from `tools/blender/icon.py` (our own model, Blender headless → `../the-last-game-build/design/`). In `assets/brand/`, wired for iOS (icon + launch storyboard), Android (adaptive layers) and the boot splash (cream `#F7E2D0`, Godot's logo gone). The creature's dark speck on the crown painted out of the model's texture (in the game too). **Installed on the Nothing Phone; Milko checks the home-screen icon and the launch screen.** It reaches iPhone testers with the next TestFlight build (0.11.1) — Code proposes riding along with the season (item 3) rather than an icon-only build. Store screenshots / feature graphic (handoff items 6–9) wait for item 4.
 2. **Watch the testers:** `python3 tools/returns.py` from 2026-12-15 (next day / within a week); fix what they hit.
 3. **The season, framed:** a start and an end date, a countdown on the season card, the board reset each season (today the season is only the seed 20260901).
 4. **Store pages:** screenshots, a short video, the privacy policy (must describe the play stats), App Privacy / Data safety.
