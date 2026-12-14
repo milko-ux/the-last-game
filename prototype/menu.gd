@@ -911,25 +911,26 @@ func _draw_gear(c: CanvasItem, at: Vector2, col: Color, hole: Color, r := 1.0) -
 	c.draw_circle(at, 4.6 * r, hole)
 
 
-# THE SCARF TEASER over the creature's head until the scarf is earned:
-# a small glass tag in mono with a breathing sage dot.
+# THE SCARF TEASER until the scarf is earned: a small glass tag in mono
+# with a breathing sage dot, on the right, sitting on PLAY and lined up
+# with its right edge (Milko 2026-12-14: over the creature's head it took
+# too much room). The menu creature still wears the scarf as the preview.
 func _draw_scarf_teaser(c: CanvasItem, _font: Font, a: float) -> void:
-	if Progress.scarf_unlocked or _creature == null:
+	if Progress.scarf_unlocked:
 		return
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var at := cam.unproject_position(_creature.global_position + Vector3(0.0, 2.75, 0.0))   # just over its head
-	var text := "Reach %s to unlock the scarf" % Hud.metres(Scarf.UNLOCK_M).replace(" 000 m", " km")
-	var w := Hud.label_width(text, 11, 1.8) + 54.0
-	var tag := Rect2(at - Vector2(w * 0.5, 17.0), Vector2(w, 34.0))
+	var screen := c.get_viewport_rect().size
+	var text := "Scarf unlocks at %s" % Hud.metres(Scarf.UNLOCK_M).replace(" 000 m", " km")
+	var w := Hud.label_width(text, 11, 1.6) + 50.0
+	var right := screen.x - MARGIN
+	var play_top := screen.y - BOTTOM - PLAY_SIZE.y
+	var tag := Rect2(Vector2(right - w, play_top - 12.0 - 34.0), Vector2(w, 34.0))
 	var ta := _enter(c, "teaser", tag.get_center()) * a
 	Hud.capsule_button(c, tag, Hud.GLASS_TOP, Hud.GLASS_BOTTOM, 0.92 * ta)
-	var dot := tag.position + Vector2(20.0, 17.0)
+	var dot := tag.position + Vector2(19.0, 17.0)
 	var breathe := 0.55 + 0.45 * (0.5 + 0.5 * cos(_age * TAU / 1.6))
 	c.draw_circle(dot, 7.5, Color(Hud.UI_SAGE, 0.22 * ta * breathe), true, -1.0, true)
 	c.draw_circle(dot, 3.2, Color(Hud.UI_SAGE, ta), true, -1.0, true)
-	Hud.label(c, text, tag.position + Vector2(36.0, 21.5), 11, Color(Hud.UI_TXT, ta), 1.8)
+	Hud.label(c, text, tag.position + Vector2(34.0, 21.5), 11, Color(Hud.UI_TXT, ta), 1.6)
 	Hud.pop_t(c)
 
 
