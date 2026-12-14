@@ -251,11 +251,14 @@ func next_place_above(board: String, metres: int) -> Dictionary:
 	if not res.ok:
 		return {}
 	var entries: Array = res.data.get("entries", [])
+	# The page's scores too: the end screen's register button reads the
+	# rank this run would take from them (STEP_6_BRIEF_UI_C.md section 4).
+	var scores := entries.map(func(e): return float(e.get("score", 0.0)))
 	for i in range(entries.size() - 1, -1, -1):
 		var score := int(float(entries[i].get("score", 0.0)))
 		if score > metres and int(entries[i].get("playerAlias", {}).get("id", -2)) != alias_id:
-			return {"rank": i + 1, "score": score}
-	return {}
+			return {"rank": i + 1, "score": score, "scores": scores}
+	return {"scores": scores}
 
 
 # ============================================================

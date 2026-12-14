@@ -952,7 +952,12 @@ func _hud_button(what: String) -> void:
 		"home", "menu":
 			_to_menu()
 		"join":
-			account_panel.open()
+			if hud.end_register.is_empty():
+				account_panel.open()
+			else:
+				# The register button: sparks on the lift, then the panel.
+				hud.spark(hud.join_rect.get_center() + Vector2(hud.join_rect.size.x * 0.5 - 42.0, 0.0))
+				get_tree().create_timer(0.32, true, false, true).timeout.connect(account_panel.open)
 		"share":
 			_share()
 
@@ -1567,8 +1572,16 @@ func _fetch_beat() -> void:
 	if not (Talo.configured() and Progress.save_enabled):
 		return
 	var above: Dictionary = await Talo.next_place_above(Talo.DISTANCE_BOARD, distance_m)
-	if state == State.GAMEOVER and not above.is_empty():
-		hud.end_beat = "%s TO BEAT #%d" % [Hud.metres(int(above["score"]) - distance_m + 1), int(above["rank"])]
+	if state != State.GAMEOVER or above.is_empty():
+		return
+	if above.has("rank"):
+		hud.end_beat = "%s to beat #%d" % [Hud.metres(int(above["score"]) - distance_m + 1), int(above["rank"])]
+	# A guest whose run would make the board's first page: the register
+	# button (v2) in place of the JOIN pill, with the rank it would take.
+	if hud.end_join:
+		var info := Hud.register_info(distance_m, above["scores"])
+		if int(info["rank"]) > 0:
+			hud.end_register = info
 
 
 # Signing in on the end screen (JOIN -> the account panel) posts the run

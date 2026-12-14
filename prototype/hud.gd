@@ -62,6 +62,11 @@ var end_join := false
 var end_roast := ""
 var end_beat := ""
 var join_rect := Rect2()
+# STEP_6_BRIEF_UI_C.md section 4: a guest whose run would make the board's
+# first page gets THE REGISTER BUTTON (register_button, v2) in place of the
+# JOIN pill -- Hud.register_info's {rank, kick}; {} = the plain JOIN pill.
+var end_register := {}
+var _sparks := []           # [[where, _t at the tap]] the register button's burst
 # PAUSE (2026-09-22): a small glass pill top-left while the run is on,
 # the panel (RESUME · RESTART · HOME) while paused, and the 3-2-1 count
 # back in. The run scene owns the state; this only draws it.
@@ -93,6 +98,7 @@ func _process(delta: float) -> void:
 		queue_redraw()             # the armed shield pulses
 	_pause_t = _pause_t + delta if paused else 0.0
 	_end_t = _end_t + delta if end_shown else 0.0
+	_sparks = _sparks.filter(func(b): return _t - float(b[1]) < BURST_T)
 	if end_shown and end_new_best and _end_t >= COUNT_S and not _best_played:
 		_best_played = true
 		Sfx.play("best")
@@ -293,27 +299,57 @@ func _k(name: String, delay := 0.0, age := -1.0) -> float:
 	return intro_k(t if age < 0.0 else age, delay) * (press.scale(name) if press != null else 1.0)
 
 
-# Near-opaque on purpose: a paused screen must not be a way to study the
-# hazards at leisure (the end screen's dim is lighter; there is nothing
-# left to study there).
-# The menu's look (2026-10-23): a glass card, RESUME cyan, the rest glass.
-func _draw_pause_panel(screen: Vector2, font: Font) -> void:
-	draw_rect(Rect2(Vector2.ZERO, screen), Color(0.04, 0.05, 0.08, 0.93), true)
+# The register button's burst (the run calls it on the lift).
+func spark(at: Vector2) -> void:
+	_sparks.append([at, _t])
+
+
+# One element of the pause panel or the end screen arriving (C's stagger:
+# a fade and a rise, Hud.rise) with press.gd's squash: sets the
+# transform, returns its alpha.
+func _arrive(name: String, at: Vector2, delay: float) -> float:
+	var t := _pause_t if paused else _end_t
+	var r := rise(t, delay, 0.6)
+	push_off(self, at, press.scale(name) if press != null and name != "" else 1.0, Vector2(0.0, (1.0 - r) * 14.0))
+	return r
+
+
+# PAUSE in C. Near-opaque on purpose: a paused screen must not be a way
+# to study the hazards at leisure. A glass card: a mono kicker, "Paused",
+# RESUME paper-white (the main action), RESTART and HOME glass.
+func _draw_pause_panel(screen: Vector2, _font: Font) -> void:
+	draw_rect(Rect2(Vector2.ZERO, screen), Color(0.05, 0.04, 0.09, 0.93), true)
 	var c := screen * 0.5
-	zoom(self, c, intro_k(_pause_t))
-	card(self, Rect2(c + Vector2(-200, -176), Vector2(400, 362)))
-	title(self, bold(), "PAUSED", c.x, c.y - 112.0, 30, 6.0, Color.WHITE)
-	resume_rect = Rect2(c + Vector2(-150, -84), Vector2(300, 72))
-	button(self, resume_rect, "RESUME", "go", _state("resume"), 26, 1.0, _k("resume", 0.05))
-	restart_rect = Rect2(c + Vector2(-150, 6), Vector2(300, 66))
-	button(self, restart_rect, "RESTART", "glass", _state("restart"), 18, 1.0, _k("restart", 0.1))
-	home_rect = Rect2(c + Vector2(-150, 86), Vector2(300, 66))
-	button(self, home_rect, "HOME", "glass", _state("home"), 18, 1.0, _k("home", 0.15))
+	var r := rise(_pause_t, 0.0, 0.5)
+	var panel := Rect2(c + Vector2(-210, -190), Vector2(420, 380))
+	zoom(self, c, 0.97 + 0.03 * r)
+	card(self, panel, r)
+	var x := panel.position.x + 30.0
+	label(self, "Run on hold", Vector2(x, panel.position.y + 44.0), 11, Color(UI_MUTE, r), 2.0)
+	tracked(self, geist(650), "Paused", Vector2(x, panel.position.y + 86.0), 34, -1.4, Color(UI_TXT, r))
+	resume_rect = Rect2(Vector2(x, panel.position.y + 116.0), Vector2(panel.size.x - 60.0, 84.0))
+	restart_rect = Rect2(Vector2(x, resume_rect.end.y + 14.0), Vector2((resume_rect.size.x - 12.0) * 0.5, 66.0))
+	home_rect = Rect2(Vector2(restart_rect.end.x + 12.0, restart_rect.position.y), restart_rect.size)
+	var a := _arrive("resume", resume_rect.get_center(), 0.05)
+	capsule_button(self, resume_rect, UI_PAPER, UI_PAPER.darkened(0.04), a, 0.0, _state("resume"))
+	tracked(self, geist(700), "Resume", resume_rect.position + Vector2(26.0, 54.0), 34, -1.4, Color(UI_INK, a))
+	_play_arrow(Vector2(resume_rect.end.x - 40.0, resume_rect.get_center().y), a)
+	pop_t(self)
+	for b in [["restart", "Restart", restart_rect, 0.1], ["home", "Home", home_rect, 0.14]]:
+		var br: Rect2 = b[2]
+		var ba := _arrive(String(b[0]), br.get_center(), float(b[3]))
+		button(self, br, String(b[1]), "glass", _state(String(b[0])), 18, ba)
+		pop_t(self)
 	unzoom(self)
 
 
+# A paper button's arrow: a small ink triangle (RESUME, RETRY).
+func _play_arrow(at: Vector2, a: float) -> void:
+	draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -9), at + Vector2(9, 0), at + Vector2(-6, 9)]), Color(UI_INK, a))
+
+
 # 3 · 2 · 1, big, with the world visible behind it so what is coming can
-# be seen coming.
+# be seen coming. In Geist Mono (C's numbers).
 #
 # The digit is drawn at ONE font size (COUNTIN_SIZE, its largest) and
 # scaled down to the size of the moment: every font size is its own glyph
@@ -322,12 +358,12 @@ func _draw_pause_panel(screen: Vector2, font: Font) -> void:
 # place: the scale is the old size over COUNTIN_SIZE, around the same point.
 const COUNTIN_SIZE := 136
 
-func _draw_countin(screen: Vector2, font: Font) -> void:
+func _draw_countin(screen: Vector2, _font: Font) -> void:
 	var n := int(ceil(countin))
 	var frac: float = countin - floorf(countin)   # 1 -> 0 within the second
 	var k := float(int(96 + 40 * frac)) / COUNTIN_SIZE
 	draw_set_transform(screen * 0.5 + Vector2(0, -20), 0.0, Vector2(k, k))
-	_text(font, str(n), Vector2.ZERO, COUNTIN_SIZE, Color(1, 1, 1, 0.5 + 0.5 * frac))
+	_text(mono(600), str(n), Vector2.ZERO, COUNTIN_SIZE, Color(1, 1, 1, 0.5 + 0.5 * frac))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -916,63 +952,96 @@ func _text(font: Font, text: String, c: Vector2, size: int, col: Color) -> void:
 # Every pill here is at least 66 units tall: 48 pt on the phone (the
 # sum is in menu.gd, TAP_MIN), and the last one stops clear of the home
 # indicator.
-func _draw_end_screen(screen: Vector2, font: Font) -> void:
+# THE END SCREEN IN C (STEP_6_BRIEF_UI_C.md section 4), the menu's grid:
+# the run's numbers on the left, the actions in a column on the right,
+# the world (dimmed) between them. The distance counts up in Geist Mono
+# (ease-out over COUNT_S); a new best then lands with a burst and its own
+# sound. RETRY is the paper-white main action (the fail-screen rule: the
+# way back in is the loudest button); SHARE and MENU glass under it. A
+# guest whose run would make the board's first page gets THE REGISTER
+# BUTTON over RETRY (end_register); any other guest a quiet JOIN row.
+const END_COL := 398.0
+const SAFE_X := 88.0        # clear of the notch, as the menu (menu.gd MARGIN)
+const SAFE_BOTTOM := 30.0
+
+func _draw_end_screen(screen: Vector2, _font: Font) -> void:
 	var a := end_alpha
-	draw_rect(Rect2(Vector2.ZERO, screen), Color(0.04, 0.05, 0.08, 0.74 * a), true)
-	var c := screen * 0.5
-	# The menu's look (2026-10-23): the menu's lettering, RETRY green, MENU
-	# glass, JOIN amber; SHARE (step 5) round, beside RETRY.
-	# The distance counts up (ease-out over COUNT_S); a new best then lands
-	# with a burst and its own sound. RETRY is the biggest thing here (the
-	# fail-screen rule: the way back in is the loudest button).
+	var dim := Color(0.05, 0.04, 0.09, 0.78 * a)
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(screen.x, 0), screen, Vector2(0, screen.y)]),
+		PackedColorArray([dim, Color(dim, dim.a * 0.75), Color(dim, dim.a * 0.75), dim]))
+	var x := SAFE_X
 	var shown := end_distance
 	if end_metres >= 0:
 		var u := clampf(_end_t / COUNT_S, 0.0, 1.0)
 		shown = metres(int(round(end_metres * (1.0 - pow(1.0 - u, 3.0)))))
-	# Top to bottom: the distance, the roast (the moment's caption, in
-	# white), the best in amber, then the board: the rank and the gap to
-	# the next place up.
-	title(self, bold(), shown, c.x, c.y - 140.0, 72, 3.0, Color(1, 1, 1, 0.97 * a))
+	var top := screen.y * 0.5 - 118.0
+	var r0 := rise(_end_t, 0.0, 0.6) * a
+	label(self, "Run over", Vector2(x + 2.0, top), 12, Color(UI_MUTE, r0), 2.2)
+	tracked(self, mono(600), shown, Vector2(x - 4.0, top + 92.0), 96, -5.0, Color(UI_TXT, r0))
+	var r1 := rise(_end_t, 0.15, 0.6) * a
 	if end_roast != "":
-		title(self, bold(), end_roast, c.x, c.y - 96.0, 19, 0.6, Color(1, 1, 1, 0.92 * a * clampf(intro(_end_t, 0.15), 0.0, 1.0)))
-	var gold := Color(Palette.GOAL.r, Palette.GOAL.g, Palette.GOAL.b, a)
+		draw_string(geist(500), Vector2(x, top + 134.0), end_roast, HORIZONTAL_ALIGNMENT_LEFT, screen.x - x - END_COL - SAFE_X - 40.0, 21, Color(UI_TXT, 0.92 * r1))
+	var gold := Color(UI_GOLD, a)
 	if end_new_best:
-		_draw_burst(c + Vector2(0, -164), _end_t - COUNT_S)
-		push(self, c + Vector2(0, -68), intro_k(_end_t, COUNT_S) if _end_t >= COUNT_S else 0.0)
+		_draw_burst(Vector2(x + 140.0, top + 50.0), _end_t - COUNT_S)
 		if _end_t >= COUNT_S:
-			title(self, bold(), "NEW BEST", c.x, c.y - 60.0, 24, 5.0, gold)
-		pop_t(self)
-	else:
-		title(self, bold(), end_best, c.x, c.y - 60.0, 18, 2.0, gold)
-	var board := end_rank if end_beat == "" else (end_beat if end_rank == "" else end_rank + "   ·   " + end_beat)
+			var k := intro_k(_end_t, COUNT_S)
+			push(self, Vector2(x + 60.0, top + 168.0), k)
+			label(self, "New best", Vector2(x, top + 176.0), 16, gold, 3.0)
+			pop_t(self)
+	elif end_best != "":
+		label(self, end_best, Vector2(x, top + 176.0), 13, Color(gold, gold.a * r1), 2.0)
+	var board := end_rank if end_beat == "" else (end_beat if end_rank == "" else end_rank + "  ·  " + end_beat)
 	if board != "":
-		title(self, bold(), board, c.x, c.y - 32.0, 15, 1.0, Color(1, 1, 1, 0.9 * a))
-	retry_rect = Rect2(c + Vector2(-170, -6), Vector2(340, 86))
-	button(self, retry_rect, "RETRY", "go", _state("retry"), 32, a, _k("retry", 0.2))
-	share_rect = Rect2(c + Vector2(186, 0), Vector2(74, 74))
-	_draw_share_button(share_rect, a, _k("share", 0.25))
-	menu_rect = Rect2(c + Vector2(-90, 96), Vector2(180, 62))
-	button(self, menu_rect, "MENU", "glass", _state("menu"), 18, a, _k("menu", 0.3))
+		label(self, board, Vector2(x, top + 204.0), 11, Color(UI_MUTE, 0.9 * r1), 1.4)
+
+	# The column of actions, from the bottom up.
+	var cx := screen.x - SAFE_X - END_COL
+	var row_y := screen.y - SAFE_BOTTOM - 62.0
+	share_rect = Rect2(Vector2(cx, row_y), Vector2(96.0, 62.0))
+	menu_rect = Rect2(Vector2(cx + 108.0, row_y), Vector2(END_COL - 108.0, 62.0))
+	retry_rect = Rect2(Vector2(cx, row_y - 14.0 - 92.0), Vector2(END_COL, 92.0))
+	var ra := _arrive("retry", retry_rect.get_center(), 0.2) * a
+	capsule_button(self, retry_rect, UI_PAPER, UI_PAPER.darkened(0.04), ra, 0.0, _state("retry"))
+	tracked(self, geist(700), "Retry", retry_rect.position + Vector2(30.0, 60.0), 42, -1.8, Color(UI_INK, ra))
+	_play_arrow(Vector2(retry_rect.end.x - 44.0, retry_rect.get_center().y), ra)
+	pop_t(self)
+	_draw_share_button(share_rect, _arrive("share", share_rect.get_center(), 0.26) * a, 1.0)
+	pop_t(self)
+	var ma := _arrive("menu", menu_rect.get_center(), 0.3) * a
+	button(self, menu_rect, "Menu", "glass", _state("menu"), 18, ma)
+	pop_t(self)
 	join_rect = Rect2()
 	if end_join:
-		join_rect = Rect2(c + Vector2(-180, 172), Vector2(360, 62))
-		button(self, join_rect, "JOIN TO POST YOUR DISTANCE", "goal", _state("join"), 16, a, _k("join", 0.4))
+		if not end_register.is_empty():
+			join_rect = Rect2(Vector2(cx, retry_rect.position.y - 16.0 - REGISTER_SIZE.y), Vector2(END_COL, REGISTER_SIZE.y))
+			var ja := _arrive("", join_rect.get_center(), 0.45) * a
+			register_button(self, join_rect, maxf(_end_t - 0.45, 0.0), end_register, _state("join"), ja, press.scale("join") if press != null else 1.0)
+			pop_t(self)
+		else:
+			join_rect = Rect2(Vector2(cx, retry_rect.position.y - 14.0 - 58.0), Vector2(END_COL, 58.0))
+			var ja := _arrive("join", join_rect.get_center(), 0.4) * a
+			capsule_button(self, join_rect, GLASS_TOP, GLASS_BOTTOM, ja, 0.0, _state("join"))
+			draw_string(geist(600), join_rect.position + Vector2(18.0, 27.0), "Join the leaderboard", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(UI_TXT, ja))
+			label(self, "post your distance · free", join_rect.position + Vector2(18.0, 45.0), 10, Color(UI_MUTE, ja), 0.9)
+			label(self, "→", Vector2(join_rect.end.x - 32.0, join_rect.get_center().y + 6.0), 18, Color(UI_GOLD, ja), 0.0)
+			pop_t(self)
+	for b in _sparks:
+		burst(self, b[0], _t - float(b[1]), 8, Color(1, 1, 1), UI_GOLD, 70.0)
 
 
-# SHARE (step 5): a round glass button beside RETRY (the menu's round
-# buttons), smaller than RETRY -- the way back in stays the loudest -- with
-# the phone's own share sign: a tray open at the top, an arrow out of it.
-func _draw_share_button(rect: Rect2, a: float, k: float) -> void:
+# SHARE: a glass button with the phone's own share sign (a tray open at
+# the top, an arrow out of it) -- smaller than RETRY, the way back in
+# stays the loudest. `a` already carries the arrival.
+func _draw_share_button(rect: Rect2, a: float, _k: float) -> void:
 	var state := _state("share")
-	push(self, rect.get_center(), k)
 	capsule_button(self, rect, GLASS_TOP, GLASS_BOTTOM, a, 0.0, state)
-	var o := rect.get_center() + sink(state) + Vector2(0, 2)
-	var col := Color(1, 1, 1, 0.95 * a)
-	draw_polyline(PackedVector2Array([o + Vector2(-6, -6), o + Vector2(-13, -6), o + Vector2(-13, 15),
-		o + Vector2(13, 15), o + Vector2(13, -6), o + Vector2(6, -6)]), col, 3.5, true)
-	draw_line(o + Vector2(0, 6), o + Vector2(0, -19), col, 3.5, true)
-	draw_polyline(PackedVector2Array([o + Vector2(-7, -12), o + Vector2(0, -19), o + Vector2(7, -12)]), col, 3.5, true)
-	pop_t(self)
+	var o := rect.get_center() + Vector2(0, 2)
+	var col := Color(UI_TXT, 0.95 * a)
+	draw_polyline(PackedVector2Array([o + Vector2(-5, -5), o + Vector2(-11, -5), o + Vector2(-11, 13),
+		o + Vector2(11, 13), o + Vector2(11, -5), o + Vector2(5, -5)]), col, 2.2, true)
+	draw_line(o + Vector2(0, 5), o + Vector2(0, -16), col, 2.2, true)
+	draw_polyline(PackedVector2Array([o + Vector2(-6, -10), o + Vector2(0, -16), o + Vector2(6, -10)]), col, 2.2, true)
 
 
 # NEW BEST: amber and white sparks flying out from the number and fading,
@@ -988,5 +1057,5 @@ func _draw_burst(at: Vector2, t: float) -> void:
 		var ang := TAU * float(i) / 22.0 + 0.3 * sin(float(i) * 1.7)
 		var reach := (70.0 + 50.0 * fposmod(float(i) * 0.618, 1.0)) * (0.4 + 1.6 * out)
 		var p := at + Vector2(cos(ang) * reach * 1.6, sin(ang) * reach)
-		var col: Color = Palette.GOAL if i % 3 != 0 else Color.WHITE
+		var col: Color = UI_GOLD if i % 3 != 0 else Color.WHITE
 		draw_circle(p, 5.0 * (1.0 - e) + 1.0, Color(col, 1.0 - e))
