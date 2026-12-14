@@ -48,6 +48,9 @@ def fetch(key, since, until, dev):
             req = urllib.request.Request(BASE + "/admin/v1/events?" + urllib.parse.urlencode(q))
             req.add_header("Authorization", "Bearer " + key)
             req.add_header("Accept", "application/json")
+            # Talo sits behind Cloudflare, which refuses Python's default
+            # User-Agent (error 1010, 2026-12-14). A plain name of our own.
+            req.add_header("User-Agent", "thelastgame-returns/1.0")
             if dev:
                 req.add_header("x-talo-include-dev-data", "1")
             try:
