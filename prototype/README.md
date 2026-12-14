@@ -35,7 +35,9 @@ godot --headless --path . --export-debug "Android" ../the-last-game-build/androi
 
 **One Android gap, not felt yet:** Godot reports **no output latency on Android** (`lat 0.000` on every line; the iPhone reports its own), but Android's audio report (`adb shell dumpsys media.audio_flinger`) gave the game's track **~95 ms** latency. The game mixes at 44.1 kHz into the phone's 48 kHz, so Android resamples it and keeps it off the low-latency path. The picture may run up to ~95 ms ahead of the sound on this phone — Milko felt it as fine. If hazards ever feel ahead of the beat on Android (or with Bluetooth headphones, often 150–250 ms): first try `audio/driver/mix_rate=48000`, then an "audio offset" setting.
 
-**NEXT:** Milko decides whether the ramp's numbers stay (`levels/speed_ramp.json`) and the brief's open questions (×1.0 for a new player's first lap? old bests from the slower run). Still open: did the music's PITCH rise or only the tempo? (The lock should keep the key — "speeds up a bit" is expected.)
+**Milko's answers (2026-12-14):** the music "just goes faster" (the pitch lock holds the key, confirmed by ear) · the bar-40 death loop was on purpose · **the ramp's numbers stay as they are** · "there should only be one speed": yes — every run since this build plays the same ramp.
+- **Proposed by Code, waiting for Milko:** NO ×1.0 first lap for new players. One speed for everyone keeps the board fair (a ×1.0 start would put two speeds at the same distance); lap 0 "new" already has the easier layout; the testers' complaint was "too slow". Revisit only if new testers die before ~100 m.
+- **Old bests:** the scores already on season 20260901's board (and in the testers' saves) were set before the ramp, at ×1.0 all the way — easier than a run today. No action now: the soft launch's first real season resets the board (ROADMAP step 6, "the season, framed from the soft launch").
 
 ### (2026-12-13) STEP 6 — THE SPEED RAMP BUILT (brief sections 0–4), PHONE TEST NEXT
 
