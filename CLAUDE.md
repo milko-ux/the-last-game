@@ -104,7 +104,8 @@ A Godot web build needs a **secure context**: plain `http://<LAN-IP>` fails with
 - [x] `talo.cfg` is in BOTH presets' `include_filter` (2026-09-22). Keep it there: `.cfg` is not a resource and the exporter drops it silently, and the build then ships with no leaderboard and no error. The key is safe to ship as scoped — `docs/TALO_SETUP.md`, "The access key".
 - [ ] Bump `application/config/version` in `project.godot` — every leaderboard entry carries it as `build`.
 - [x] iOS preset: bundle ID `se.karrot.thelastgame`, Team ID `36S75NUDV8` (the paid team kept the Personal Team's ID, confirmed 2026-10-15), Release signing fixed (`code_sign_identity_release`, 2026-10-15).
-- [ ] iOS: a real icon (`icon.svg` is still Godot's default robot), and decide `user_data/accessible_from_files_app` (on for the black box's log — but it also lets a player edit `progress.save` in the Files app: settle before prizes).
+- [x] A real icon (2026-12-15): `assets/brand/` (Milko's pieces from the Claude desktop app, `docs/DESIGN_HANDOFF.md`) — the iOS icon + launch storyboard, Android's adaptive layers, the boot splash on cream `#F7E2D0`. Godot's robot is gone.
+- [ ] iOS: decide `user_data/accessible_from_files_app` (on for the black box's log — but it also lets a player edit `progress.save` in the Files app: settle before prizes).
 - [ ] iOS: confirm the encryption declaration. Godot's template writes `ITSAppUsesNonExemptEncryption = false` into Info.plist, so App Store Connect never asked (2026-10-15). The game's only encryption is HTTPS to Talo (Godot's own TLS library), which Apple exempts — Milko to confirm against Apple's export-compliance questions before the App Store release.
 
 ### The Godot MCP plugin is disabled on purpose

@@ -14,7 +14,12 @@ config/name="The Last Game"
 config/version="0.11.0"
 run/main_scene="res://prototype/menu.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
-config/icon="res://icon.svg"
+config/icon="res://assets/brand/app_icon_1024.png"
+boot_splash/bg_color=Color(0.9686, 0.8863, 0.8157, 1)
+boot_splash/show_image=true
+boot_splash/image="res://assets/brand/launch_screen_1200x600.png"
+boot_splash/stretch_mode=0
+boot_splash/use_filter=true
 run/max_fps.ios=60
 run/max_fps.android=60
 
