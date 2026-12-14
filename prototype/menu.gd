@@ -733,7 +733,7 @@ func draw_overlay(c: CanvasItem) -> void:
 	_draw_name_chip(c, screen, font, a)
 	_draw_scarf_teaser(c, font, a)
 	if Progress.UNLOCK_ALL:
-		var dev := Rect2(Vector2(screen.x - MARGIN - 86.0, screen.y - BOTTOM - TAP_MIN), Vector2(86.0, TAP_MIN))
+		var dev := Rect2(Vector2(screen.x - MARGIN - 86.0, TOP + 76.0), Vector2(86.0, 48.0))
 		_rects["dev"] = dev
 		Hud.button(c, dev, "DEV", "glass", _press.state("dev"), 13, 0.6 * a)
 	# The settings sheet dims the menu behind it.
@@ -749,113 +749,125 @@ func draw_overlay(c: CanvasItem) -> void:
 		_draw_stats_question(c, screen, font)
 
 
-# THE LAST over GAME, centred, as the mockup stacks it. The lettering is
-# Hud's (tracked, outlined, GAME emboldened). Both lines pop in.
-const TITLE_TOP := 64.0
-const TITLE_GAME := 128.0
+# ------------------------------------------------------------
+# THE MENU IN DIRECTION C (STEP_6_BRIEF_UI_C.md section 2, 2026-12-14;
+# the menu lab, https://claude.ai/artifact/7Ekf9U6XEejzBGTAqDF7LG).
+# An asymmetric grid on the notch-safe margins: the title top-left in ink
+# straight on the sky, the profile top-right, the season bottom-left,
+# PLAY bottom-right, the scarf teaser over the creature. Everything
+# arrives on a stagger (Hud.rise: a fade and a 14-unit rise); every tap
+# target is live from the first frame.
+# ------------------------------------------------------------
+const TOP := 40.0
+const STAGGER := {"kicker": 0.0, "title": 0.06, "profile": 0.2, "season": 0.28, "play": 0.34, "teaser": 0.45}
 
-func _draw_title(c: CanvasItem, screen: Vector2, font: Font, a: float) -> void:
-	var cx := screen.x * 0.5
-	Hud.push(c, Vector2(cx, TITLE_TOP - 8.0), Hud.intro_k(_age, 0.0))
-	Hud.title(c, font, "THE LAST", cx, TITLE_TOP, 24, 10.0, Color(1, 1, 1, 0.95 * a))
+# Fade + rise for one element: sets the transform, returns its alpha.
+func _enter(c: CanvasItem, key: String, at: Vector2, k := 1.0) -> float:
+	var r := Hud.rise(_age, float(STAGGER.get(key, 0.0)), 0.7)
+	Hud.push_off(c, at, k, Vector2(0.0, (1.0 - r) * 14.0))
+	return r
+
+
+# THE TITLE: a mono kicker, then The Last Game (Game in a light weight),
+# ink on the pale sky -- no outline needed.
+func _draw_title(c: CanvasItem, screen: Vector2, _font: Font, a: float) -> void:
+	var x := MARGIN
+	var ka := _enter(c, "kicker", Vector2(x, TOP))
+	Hud.label(c, "Endless run · season 1", Vector2(x + 2.0, TOP + 16.0), 12, Color(Hud.UI_INK, 0.7 * a * ka), 2.2)
 	Hud.pop_t(c)
-	Hud.push(c, Vector2(cx, TITLE_GAME - 24.0), Hud.intro_k(_age, 0.06))
-	Hud.title(c, Hud.bold(), "GAME", cx, TITLE_GAME, 66, 6.0, Color(1, 1, 1, 0.97 * a))
+	var ta := _enter(c, "title", Vector2(x, TOP + 60.0))
+	var ink := Color(Hud.UI_INK, 0.96 * a * ta)
+	var w := Hud.tracked(c, Hud.geist(700), "The Last", Vector2(x, TOP + 76.0), 64, -3.4, ink)
+	Hud.tracked(c, Hud.geist(300), "Game", Vector2(x + w + 16.0, TOP + 76.0), 64, -3.4, ink)
 	Hud.pop_t(c)
 
 
-# PLAY, ALONE (2026-10-23, the research pass: one main button per screen,
-# in the one colour kept for the main action, WorldPalette.ACTION's dark
-# sage -- cyan until Milko's swap the same day). Big, centred at
-# the bottom; it pops in, breathes gently while it waits, squashes under
-# the finger and springs back (press.gd). The leaderboard is the season
-# card beside it, settings the profile chip top right.
-const PLAY_SIZE := Vector2(320.0, 88.0)
+# PLAY, bottom right: the one paper-white body on the screen. "Play" big,
+# and in mono on its right what the run will be (the start lap and the
+# speed ramp's start speed). A slow light sweeps it; a press tightens it
+# and rings it sage (Hud.capsule_button PRESSED).
+const PLAY_SIZE := Vector2(340.0, 92.0)
+const SWEEP_EVERY := 3.6
 
-func _draw_buttons(c: CanvasItem, screen: Vector2, font: Font, a: float) -> void:
-	var play := Rect2(Vector2(screen.x * 0.5 - PLAY_SIZE.x * 0.5, screen.y - BOTTOM - PLAY_SIZE.y - 8.0), PLAY_SIZE)
+func _draw_buttons(c: CanvasItem, screen: Vector2, _font: Font, a: float) -> void:
+	var play := Rect2(Vector2(screen.x - MARGIN - PLAY_SIZE.x, screen.y - BOTTOM - PLAY_SIZE.y), PLAY_SIZE)
 	_rects["play"] = play
 	var ps := _press.state("play")
-	var breathe := 1.0 + 0.022 * sin(_age * 2.4)
-	Hud.push(c, play.get_center(), Hud.intro_k(_age, 0.16) * breathe * _press.scale("play"))
-	var go := Hud.style("go")
-	Hud.capsule_button(c, play, go[0], go[1], a, go[3], ps)
-	var label_w: float = Hud.bold().get_string_size("PLAY", HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
-	var group := 24.0 + 14.0 + label_w
-	var left := play.get_center().x - group * 0.5
-	var mid_y := play.get_center().y + Hud.sink(ps).y
-	c.draw_colored_polygon(PackedVector2Array([Vector2(left, mid_y - 13.0), Vector2(left + 24.0, mid_y),
-		Vector2(left, mid_y + 13.0)]), Color(go[2], a))
-	c.draw_string(Hud.bold(), Vector2(left + 38.0, mid_y + 13.0), "PLAY", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color(go[2], a))
+	var pa := _enter(c, "play", play.get_center(), _press.scale("play")) * a
+	var body := Hud.UI_PAPER.darkened(0.045)
+	Hud.capsule_button(c, play, body, body.darkened(0.03), pa, 0.0, ps)
+	var t := fmod(maxf(_age - 1.4, 0.0), SWEEP_EVERY)
+	if _age > 1.4 and t < 1.5:
+		Hud.sweep(c, play, lerpf(-0.3, 1.3, t / 1.5), Color(1, 1, 1, 0.95 * pa), 110.0)
+	Hud.tracked(c, Hud.geist(700), "Play", play.position + Vector2(30.0, 60.0), 42, -1.8, Color(Hud.UI_INK, pa))
+	var meta_col := Color(Hud.UI_INK, 0.55 * pa)
+	var lap := "LAP %d" % Rules.START_LAP
+	var spd := "× %.2f" % SpeedRamp.run_speed(1)
+	Hud.label(c, lap, Vector2(play.end.x - 26.0 - Hud.label_width(lap, 11), play.position.y + 40.0), 11, meta_col)
+	Hud.label(c, spd, Vector2(play.end.x - 26.0 - Hud.label_width(spd, 11), play.position.y + 60.0), 11, meta_col)
 	Hud.pop_t(c)
 
 
-# THE SEASON CARD, top left (Milko 2026-10-23: out of PLAY's row, so PLAY
-# stands alone, and smaller than PLAY -- the biggest thing on the menu is
-# PLAY), level with the profile button top right. The leaderboard is the
-# game's hook (real
-# prizes later, roadmap step 7), so it is on the first screen, in the
-# prize colour, amber. What it says (the board's page 0, _fetch_season):
+# THE SEASON, bottom left (the leaderboard's door): THIS SEASON in gold
+# mono, the line, the gap in mono, and a thin gold meter -- the player's
+# best against #1's -- that fills on arrival. The whole panel is the
+# button. A red dot when someone has passed the player since they last
+# opened the board (a badge, never a popup).
 #   ranked     YOU #12 · 38 m TO #11   (or YOU LEAD)
 #   not yet    #1 VoidHusk · 609 m TO BEAT
-#   and the player's own best under it. A red dot when someone has passed
-#   the player since they last opened the board (a badge, never a popup).
-# The whole card is the leaderboard button.
-func _draw_season_card(c: CanvasItem, screen: Vector2, font: Font, a: float) -> void:
-	# Clear of the centred title (GAME is ~380 wide on the phone).
-	var w := clampf(screen.x * 0.5 - 190.0 - MARGIN - 16.0, 200.0, 250.0)
-	var card := Rect2(Vector2(MARGIN, 72.0), Vector2(w, 78.0))
+const SEASON_SIZE := Vector2(330.0, 120.0)
+
+func _draw_season_card(c: CanvasItem, screen: Vector2, _font: Font, a: float) -> void:
+	var card := Rect2(Vector2(MARGIN, screen.y - BOTTOM - SEASON_SIZE.y), SEASON_SIZE)
 	var on := _season_state != "off"
 	if on:
 		_rects["leaderboard"] = card
 	var st := _press.state("leaderboard", on)
-	Hud.push(c, card.get_center(), Hud.intro_k(_age, 0.1) * _press.scale("leaderboard"))
-	Hud.capsule_button(c, card, Hud.GLASS_TOP, Hud.GLASS_BOTTOM, 0.95 * a, 0.0, st)
-	var o := card.position + Hud.sink(st)
-	var amber := Color(Palette.GOAL.r, Palette.GOAL.g, Palette.GOAL.b, a * (0.5 if not on else 1.0))
-	_draw_trophy(c, o + Vector2(32.0, 41.0), amber)
-	var x := o.x + 60.0
-	Hud.tracked(c, Hud.bold(), "THIS SEASON", Vector2(x, o.y + 21.0), 10, 2.0, amber)
-	var line := "LEADERBOARD"
+	var sa := _enter(c, "season", card.get_center(), _press.scale("leaderboard")) * a
+	Hud.capsule_button(c, card, Hud.GLASS_TOP, Hud.GLASS_BOTTOM, sa, 0.0, st)
+	var o := card.position
+	var gold := Color(Hud.UI_GOLD, sa * (0.5 if not on else 1.0))
+	Hud.label(c, "This season", o + Vector2(18.0, 26.0), 11, gold, 2.0)
+	var line := "Leaderboard"
 	var sub := ""
+	var best := Progress.best_distance_for(LapGen.SEASON_SEED)
+	var fill := -1.0
 	if _season_state == "loading":
 		sub = "loading…"
 	elif _season_state == "failed":
 		sub = "can't load · tap to retry"
 	elif _season_state == "ok":
 		var rank := int(_season.get("rank", 0))
+		var top_m := int(_season.get("top_m", 0))
 		if rank == 1:
-			line = "YOU  #1"
-			sub = "YOU LEAD THE SEASON"
+			line = "You lead the season"
+			sub = "#1 · " + Hud.metres(int(_season["my_m"]))
+			fill = 1.0
 		elif rank > 1:
-			line = "YOU  #%d" % rank
-			sub = "%s TO #%d" % [Hud.metres(int(_season["above_m"]) - int(_season["my_m"]) + 1), rank - 1]
+			line = "You  #%d" % rank
+			sub = "%s to #%d" % [Hud.metres(int(_season["above_m"]) - int(_season["my_m"]) + 1), rank - 1]
+			fill = float(_season["my_m"]) / maxf(1.0, float(top_m))
 		elif _season.has("top_name"):
 			line = "#1  %s" % _season["top_name"]
-			sub = "%s TO BEAT" % Hud.metres(int(_season["top_m"]))
+			sub = "%s to beat" % Hud.metres(top_m)
+			fill = float(best) / maxf(1.0, float(top_m)) if best > 0 else 0.0
 		else:
-			line = "NOBODY YET"
-			sub = "BE THE FIRST ON THE BOARD"
-	c.draw_string(Hud.bold(), Vector2(x, o.y + 40.0), line, HORIZONTAL_ALIGNMENT_LEFT, w - 74.0, 16, Color(1, 1, 1, a))
-	c.draw_string(Hud.bold(), Vector2(x, o.y + 56.0), sub, HORIZONTAL_ALIGNMENT_LEFT, w - 74.0, 11, amber)
-	var best := Progress.best_distance_for(LapGen.SEASON_SEED)
-	if best > 0:
-		c.draw_string(font, Vector2(x, o.y + 70.0), "YOUR BEST " + Hud.metres(best), HORIZONTAL_ALIGNMENT_LEFT, w - 74.0, 10, Color(1, 1, 1, 0.7 * a))
+			line = "Nobody yet"
+			sub = "be the first on the board"
+	c.draw_string(Hud.geist(650), o + Vector2(18.0, 56.0), line, HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 36.0, 21, Color(Hud.UI_TXT, sa))
+	c.draw_string(Hud.mono(400), o + Vector2(18.0, 78.0), sub, HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 36.0, 13, Color(Hud.UI_MUTE, Hud.UI_MUTE.a * sa))
+	if fill >= 0.0:
+		var bar := Rect2(o + Vector2(18.0, 93.0), Vector2(card.size.x - 36.0, 3.0))
+		c.draw_rect(bar, Color(1, 1, 1, 0.12 * sa), true)
+		var f := clampf(fill, 0.0, 1.0) * Hud.rise(_age, 0.7, 1.2)
+		c.draw_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), gold, true)
+		if best > 0 and _season.has("top_m"):
+			var cap := "you %d · #1 %d" % [best, int(_season["top_m"])]
+			Hud.label(c, cap, Vector2(bar.end.x - Hud.label_width(cap, 10, 1.0), bar.end.y + 15.0), 10, Color(Hud.UI_MUTE, 0.8 * sa), 1.0)
 	if bool(_season.get("dot", false)):
-		var dot := card.position + Vector2(w - 16.0, 12.0)
-		c.draw_circle(dot, 9.0, Color(0.93, 0.2, 0.25, a))
-		c.draw_arc(dot, 9.0, 0.0, TAU, 20, Color(1, 1, 1, 0.9 * a), 2.0, true)
+		var dot := card.position + Vector2(card.size.x - 16.0, 16.0)
+		c.draw_circle(dot, 6.0, Color(0.93, 0.2, 0.25, sa), true, -1.0, true)
 	Hud.pop_t(c)
-
-
-# The trophy: a cup with two handles on a stem and a base, ~30 across.
-func _draw_trophy(c: CanvasItem, at: Vector2, col: Color) -> void:
-	c.draw_colored_polygon(PackedVector2Array([at + Vector2(-11, -14), at + Vector2(11, -14), at + Vector2(10, -5),
-		at + Vector2(6, 1), at + Vector2(2, 3), at + Vector2(-2, 3), at + Vector2(-6, 1), at + Vector2(-10, -5)]), col)
-	c.draw_arc(at + Vector2(-11, -8), 5.0, PI * 0.5, PI * 1.5, 12, col, 2.6, true)
-	c.draw_arc(at + Vector2(11, -8), 5.0, -PI * 0.5, PI * 0.5, 12, col, 2.6, true)
-	c.draw_rect(Rect2(at + Vector2(-2.5, 3), Vector2(5, 7)), col, true)
-	c.draw_rect(Rect2(at + Vector2(-9, 10), Vector2(18, 4.5)), col, true)
 
 
 # The gear: a disc, eight teeth, a hole in the middle in the glass colour.
@@ -870,39 +882,46 @@ func _draw_gear(c: CanvasItem, at: Vector2, col: Color, hole: Color, r := 1.0) -
 	c.draw_circle(at, 4.6 * r, hole)
 
 
-# Over the creature's head until the scarf is earned: what it takes.
-func _draw_scarf_teaser(c: CanvasItem, font: Font, a: float) -> void:
+# THE SCARF TEASER over the creature's head until the scarf is earned:
+# a small glass tag in mono with a breathing sage dot.
+func _draw_scarf_teaser(c: CanvasItem, _font: Font, a: float) -> void:
 	if Progress.scarf_unlocked or _creature == null:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
 	var at := cam.unproject_position(_creature.global_position + Vector3(0.0, 2.75, 0.0))   # just over its head
-	var label := "REACH %s TO UNLOCK THE SCARF" % Hud.metres(Scarf.UNLOCK_M).replace(" 000 m", " KM")
-	var w: float = Hud.bold().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 40.0
-	var pill := Rect2(at - Vector2(w * 0.5, 18.0), Vector2(w, 36.0))
-	Hud.button(c, pill, label, "scarf", Hud.Btn.NORMAL, 13, 0.92 * a, Hud.intro_k(_age, 0.3))
+	var text := "Reach %s to unlock the scarf" % Hud.metres(Scarf.UNLOCK_M).replace(" 000 m", " km")
+	var w := Hud.label_width(text, 11, 1.8) + 54.0
+	var tag := Rect2(at - Vector2(w * 0.5, 17.0), Vector2(w, 34.0))
+	var ta := _enter(c, "teaser", tag.get_center()) * a
+	Hud.capsule_button(c, tag, Hud.GLASS_TOP, Hud.GLASS_BOTTOM, 0.92 * ta)
+	var dot := tag.position + Vector2(20.0, 17.0)
+	var breathe := 0.55 + 0.45 * (0.5 + 0.5 * cos(_age * TAU / 1.6))
+	c.draw_circle(dot, 7.5, Color(Hud.UI_SAGE, 0.22 * ta * breathe), true, -1.0, true)
+	c.draw_circle(dot, 3.2, Color(Hud.UI_SAGE, ta), true, -1.0, true)
+	Hud.label(c, text, tag.position + Vector2(36.0, 21.5), 11, Color(Hud.UI_TXT, ta), 1.8)
+	Hud.pop_t(c)
 
 
-# THE PROFILE BUTTON, top right (2026-10-23: settings, the nickname and
-# the account behind one corner button, Monument Valley's way): who is
-# playing -- the dot green when signed in -- and a gear. A tap opens
-# SETTINGS, where the nickname and the account live.
-func _draw_name_chip(c: CanvasItem, screen: Vector2, font: Font, a: float) -> void:
+# THE PROFILE, top right (settings, the nickname and the account behind
+# one corner button): a dot (sage when signed in), the name, a gear in a
+# hairline square. A tap opens SETTINGS.
+func _draw_name_chip(c: CanvasItem, screen: Vector2, _font: Font, a: float) -> void:
 	var label := Profile.username
-	var w: float = Hud.bold().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 104.0
-	var chip := Rect2(Vector2(screen.x - MARGIN - w, 72.0), Vector2(w, TAP_MIN))
-	_rects["name_chip"] = chip
+	var w: float = Hud.geist(600).get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 104.0
+	var chip := Rect2(Vector2(screen.x - MARGIN - w, TOP), Vector2(w, 60.0))
+	_rects["name_chip"] = chip.grow_individual(0, 3, 0, 3)
 	var cs := _press.state("name_chip")
-	Hud.push(c, chip.get_center(), Hud.intro_k(_age, 0.12) * _press.scale("name_chip"))
-	var tint: Color = WorldPalette.ACTION.lightened(0.35) if Talo.logged_in() else Palette.TEXT
-	Hud.capsule_button(c, chip, Hud.GLASS_TOP, Hud.GLASS_BOTTOM, 0.9 * a, 0.0, cs)
-	var o := chip.position + Hud.sink(cs)
-	c.draw_circle(o + Vector2(26.0, chip.size.y * 0.5), 4.5, Color(tint.r, tint.g, tint.b, 0.95 * a))
-	c.draw_string(Hud.bold(), o + Vector2(42.0, chip.size.y * 0.5 + 6.0), label,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1, 0.92 * a))
-	_draw_gear(c, o + Vector2(w - 32.0, chip.size.y * 0.5), Color(1, 1, 1, 0.9 * a),
-		Color(Hud.GLASS_TOP.lerp(Hud.GLASS_BOTTOM, 0.5), a), 0.8)
+	var ca := _enter(c, "profile", chip.get_center(), _press.scale("name_chip")) * a
+	Hud.capsule_button(c, chip, Hud.GLASS_TOP, Hud.GLASS_BOTTOM, ca, 0.0, cs)
+	var mid := chip.position.y + chip.size.y * 0.5
+	var dot_col: Color = Hud.UI_SAGE if Talo.logged_in() else Hud.UI_MUTE
+	c.draw_circle(Vector2(chip.position.x + 22.0, mid), 3.6, Color(dot_col, dot_col.a * ca), true, -1.0, true)
+	c.draw_string(Hud.geist(600), Vector2(chip.position.x + 36.0, mid + 6.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(Hud.UI_TXT, ca))
+	var box := Rect2(Vector2(chip.end.x - 50.0, mid - 20.0), Vector2(40.0, 40.0))
+	Hud._outline(c, box, 9.0, Color(Hud.UI_LINE, Hud.UI_LINE.a * ca), 1.5)
+	_draw_gear(c, box.get_center(), Color(Hud.UI_TXT, 0.92 * ca), Color(0.1, 0.09, 0.17, ca), 0.72)
 	Hud.pop_t(c)
 
 
