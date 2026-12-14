@@ -20,7 +20,16 @@ happens once.
    - `write:players`
    - `read:leaderboards`
    - `write:leaderboards`
+   - `write:events` — the play stats (2026-12-14, `STEP_6_BRIEF_RETURNS.md`;
+     without it every note is refused: "Missing API key scope(s): write:events")
 3. Copy the key — it's shown once.
+
+## 2b. The admin key — for the Mac only (2026-12-14)
+
+`tools/returns.py` reads the play stats back through Talo's Admin API. Its
+key can read player data, so it **never** goes into the game or the repo:
+it lives in `~/.thelastgame/talo_admin_key` on Milko's Mac. Scopes: read
+events, read players. Nothing else.
 
 ## 3. Create the six leaderboards
 
@@ -99,11 +108,15 @@ Yes, as the key is scoped now. The verdict in plain language:
   client-submitted leaderboard on earth, not a Talo weakness. It is why
   every entry carries `laps`, `run_seconds`, `deaths`, `build` and
   `layout` from day one — the cheat check comes later, with prizes.
-- **Nothing to change in the dashboard,** as long as the key has ONLY
-  the four scopes in section 2. If you ever add `write:game-config`,
-  `read:game-config`, `write:events` or anything broader, make a
-  separate key for the tool that needs it and keep the game's key at
-  four.
+- **`write:events` (added 2026-12-14, the play stats):** a key holder
+  can post made-up events — junk in the stats, nothing more. They cannot
+  read events, see players' data, or act as a signed-in player. The
+  stats come only from anonymous "device" players, so a fake note is
+  noise, not a breach.
+- **Nothing else to add,** as long as the key has ONLY the five scopes
+  in section 2. If you ever need `write:game-config`, `read:game-config`,
+  `read:events` or anything broader, make a separate key for the tool
+  that needs it (like the admin key, 2b) and keep the game's key at five.
 
 ## 4. Put the key in the game
 

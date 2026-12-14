@@ -625,10 +625,12 @@ func _tap(what: String) -> void:
 		"stats_yes", "stats_no":
 			Consent.set_stats(what == "stats_yes")
 			print("MENU play stats: %s" % ("yes" if Consent.stats_yes() else "no"))
+			Talo.send_play_note(true)
 			_panel = Sheet.NONE
 		"stats_on", "stats_off":
 			if (what == "stats_on") != Consent.stats_yes():
 				Consent.set_stats(what == "stats_on")
+				Talo.send_play_note(true)
 		"dev":
 			get_tree().change_scene_to_file.call_deferred(SELECT_SCENE)
 

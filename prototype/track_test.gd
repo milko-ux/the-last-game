@@ -996,6 +996,7 @@ func _process(delta: float) -> void:
 				_run_started_ms = Time.get_ticks_msec()
 				if bot == null:
 					Progress.set_played()      # the menu opens from now on (menu.gd, first launch)
+					Progress.count_run()       # the play stats' run count (STEP_6_BRIEF_RETURNS.md)
 				motion.on_level_start()
 				state = State.RUN
 		State.RUN:

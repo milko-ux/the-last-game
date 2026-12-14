@@ -15,8 +15,10 @@ extends Node
 # stays invisible in the UI — the game plays exactly as before.
 #
 # PRIVACY: nothing in this file runs until the player has passed the
-# consent screen (Consent.granted) and chosen to create an account.
-# Guests never generate network traffic.
+# consent screen (Consent.granted) and chosen to create an account --
+# except the play stats, which have their own YES (Consent.stats, asked
+# once by the menu). A guest who has not said YES to them generates no
+# traffic but reading the public leaderboard.
 #
 # The wire format (headers, endpoints, response shapes) was taken from
 # Talo's own Godot plugin source, so it matches what their server
@@ -25,6 +27,8 @@ extends Node
 #                 DELETE /v1/players/auth   (account deletion, GDPR)
 #   identify:     GET  /v1/players/identify (rebuilds identity on relaunch)
 #   leaderboards: GET/POST /v1/leaderboards/<name>/entries
+#   play stats:   GET /v1/players/identify (service "device"), POST /v1/events
+#                 -- only with the player's YES (Consent.stats), see PLAY STATS
 # Every authed request carries X-Talo-Alias / X-Talo-Player /
 # X-Talo-Session headers plus the access key as a Bearer token.
 # ============================================================
@@ -106,6 +110,7 @@ func _ready() -> void:
 	auth_changed.connect(_sync_profile)
 	if configured():
 		resume_session()
+		send_play_note()
 
 
 # Keeps the local guest name in step with the account: signing in claims
@@ -378,6 +383,76 @@ func get_entries(board: String, page: int, prop_key := "", prop_value := "") -> 
 
 
 # ============================================================
+# PLAY STATS (STEP_6_BRIEF_RETURNS.md, 2026-12-14) -- "do testers come
+# back?". With the player's YES (Consent.stats_yes), ONE note per app
+# start: the event "app_open" from an anonymous Talo player (service
+# "device", identifier = Consent.device_id, 32 random hex characters --
+# no name, not linked to an account). Its props: build, platform, days
+# since the first launch, runs in total, best distance this season.
+# tools/returns.py reads them back (the admin key, never shipped).
+# Cable / debug builds mark theirs as dev builds, so Milko's own testing
+# never counts as a tester. Fire-and-forget: a failure is one black-box
+# line, never an error on screen.
+# ============================================================
+const STATS_SERVICE := "device"
+const STATS_EVENT := "app_open"
+var allow_tool_notes := false   # tools/stats_check.gd, the live check
+var _note_sent := false
+var _device_ids := {}           # {"id", "alias", "player"} once identified
+
+
+func send_play_note(force := false) -> void:
+	if _note_sent and not force:
+		return
+	if not Progress.save_enabled and not allow_tool_notes:
+		return
+	if not (configured() and Consent.stats_yes()):
+		return
+	_note_sent = true
+	var dev := OS.is_debug_build()
+	if str(_device_ids.get("id", "")) != Consent.device_id:   # a NO then a YES is a new ID
+		var idres := await _request(HTTPClient.METHOD_GET, "/v1/players/identify?service=%s&identifier=%s" % [
+			STATS_SERVICE, Consent.device_id.uri_encode()], {}, {"dev": dev})
+		if not (idres.ok and idres.data is Dictionary and idres.data.has("alias")):
+			_note_failed("identify", idres)
+			return
+		var alias: Dictionary = idres.data.alias
+		_device_ids = {"id": Consent.device_id, "alias": int(alias.get("id", -1)), "player": str(alias.get("player", {}).get("id", ""))}
+	var season: int = load("res://prototype/lap_gen.gd").SEASON_SEED
+	var props := {
+		"build": str(ProjectSettings.get_setting("application/config/version", "")),
+		"platform": OS.get_name(),
+		"days": Progress.days_since_first(),
+		"runs": Progress.runs,
+		"best": Progress.best_distance_for(season),
+	}
+	var plist := []
+	for key in props:
+		plist.append({"key": str(key), "value": str(props[key])})
+	var res := await _request(HTTPClient.METHOD_POST, "/v1/events", {"events": [{
+		"name": STATS_EVENT, "props": plist, "timestamp": int(Time.get_unix_time_from_system() * 1000.0)}]},
+		{"alias": _device_ids.alias, "player": _device_ids.player, "dev": dev})
+	var errors: Array = res.data.get("errors", []) if res.data is Dictionary else []
+	var errs := 0
+	for e in errors:
+		errs += (e as Array).size() if e is Array else 1
+	if not res.ok or errs > 0:
+		_note_failed("event", res)
+		return
+	_stats_log("play stats sent: day %d, %d runs, best %d m%s" % [props.days, props.runs, props.best, " (dev build)" if dev else ""])
+
+
+func _note_failed(step: String, res: Dictionary) -> void:
+	_note_sent = false
+	_stats_log("play stats NOT sent (%s): %d %s" % [step, int(res.get("status", 0)), str(res.get("data", ""))])
+
+
+func _stats_log(line: String) -> void:
+	print("TALO " + line)
+	load("res://prototype/blackbox.gd").record(line)
+
+
+# ============================================================
 # PLUMBING
 # ============================================================
 func _adopt_session(data: Dictionary) -> void:
@@ -406,18 +481,28 @@ func _clear_session() -> void:
 	cfg.save(SESSION_PATH)
 
 
-func _request(method: HTTPClient.Method, path: String, body: Dictionary = {}) -> Dictionary:
+# `as_device` (the play stats): speak as the anonymous device player
+# instead of the signed-in account -- its alias / player IDs, no session
+# token -- and "dev": true marks a debug build's request as a dev build.
+func _request(method: HTTPClient.Method, path: String, body: Dictionary = {}, as_device: Dictionary = {}) -> Dictionary:
 	var headers := {
 		"Authorization": "Bearer %s" % access_key,
 		"Content-Type": "application/json",
 		"Accept": "application/json",
 	}
-	if alias_id != -1:
-		headers["X-Talo-Alias"] = str(alias_id)
-	if not player_id.is_empty():
-		headers["X-Talo-Player"] = player_id
-	if not _session_token.is_empty():
-		headers["X-Talo-Session"] = _session_token
+	if not as_device.is_empty():
+		if as_device.has("alias"):
+			headers["X-Talo-Alias"] = str(as_device.alias)
+			headers["X-Talo-Player"] = str(as_device.player)
+		if bool(as_device.get("dev", false)):
+			headers["X-Talo-Dev-Build"] = "1"
+	else:
+		if alias_id != -1:
+			headers["X-Talo-Alias"] = str(alias_id)
+		if not player_id.is_empty():
+			headers["X-Talo-Player"] = player_id
+		if not _session_token.is_empty():
+			headers["X-Talo-Session"] = _session_token
 
 	var body_text := "" if body.is_empty() else JSON.stringify(body)
 

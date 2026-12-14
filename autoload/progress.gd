@@ -55,6 +55,9 @@ var levels_cleared := {}
 
 func _ready() -> void:
 	load_progress()
+	if first_day.is_empty():
+		first_day = Time.get_date_string_from_system(true)
+		save_progress()
 	apply_sound()
 
 
@@ -116,12 +119,32 @@ var played := false
 # menu's season card shows a red dot when the rank has dropped since
 # (someone passed them). 0 = never ranked.
 var lb_seen_rank := 0
+# PLAY STATS (STEP_6_BRIEF_RETURNS.md): the day the game was first
+# opened (an older save gets the day it first runs this build) and the
+# runs started in total. Sent only with the player's YES (Consent.stats).
+var first_day := ""
+var runs := 0
 
 
 func set_played() -> void:
 	if not played:
 		played = true
 		save_progress()
+
+
+# A run began (track_test.gd, the moment the song starts; bots excluded).
+func count_run() -> void:
+	runs += 1
+	save_progress()
+
+
+# Whole days since the first launch (0 on the first day).
+func days_since_first() -> int:
+	if first_day.is_empty():
+		return 0
+	var first: int = Time.get_unix_time_from_datetime_string(first_day)
+	var today: int = Time.get_unix_time_from_datetime_string(Time.get_date_string_from_system(true))
+	return maxi(0, int(round(float(today - first) / 86400.0)))
 
 
 func set_lb_seen_rank(rank: int) -> void:
@@ -283,7 +306,7 @@ func save_progress() -> void:
 	f.store_string(JSON.stringify({"standard_cleared": standard_cleared, "best_song_time": best_song_time,
 		"best_score": best_score, "levels_cleared": levels_cleared,
 		"graduated": graduated, "best_distance": best_distance, "best_run": best_run, "music_on": music_on, "effects_on": effects_on, "scarf_unlocked": scarf_unlocked,
-		"played": played, "lb_seen_rank": lb_seen_rank}))
+		"played": played, "lb_seen_rank": lb_seen_rank, "first_day": first_day, "runs": runs}))
 	f.close()
 
 
@@ -320,3 +343,5 @@ func load_progress() -> void:
 		scarf_unlocked = bool(parsed.get("scarf_unlocked", false))
 		played = bool(parsed.get("played", graduated or not best_distance.is_empty()))
 		lb_seen_rank = int(parsed.get("lb_seen_rank", 0))
+		first_day = String(parsed.get("first_day", ""))
+		runs = int(parsed.get("runs", 0))
