@@ -176,7 +176,7 @@ var _alpha := 0.0             # the overlay fades up while the world is built
 @onready var lb_screen: Node2D = $UI/LeaderboardScreen
 
 # Which overlay is up. The 3D stays live behind all of them.
-enum Sheet { NONE, SETTINGS }
+enum Sheet { NONE, SETTINGS, STATS }
 var _panel: int = Sheet.NONE
 var _editing_name := false
 
@@ -277,6 +277,12 @@ func _ready() -> void:
 	Talo.auth_changed.connect(_post_best)
 	_post_best()
 	_fetch_season()
+	# PLAY STATS (STEP_6_BRIEF_RETURNS.md): asked once, the first time the
+	# menu opens unanswered. Only with a Talo key: without one there is
+	# nowhere to send them, so nothing to ask.
+	if Talo.configured() and Consent.stats_unasked():
+		_panel = Sheet.STATS
+		_panel_age = 0.0
 
 	if FrameMeter.enabled():
 		$UI.add_child(FrameMeter.new())
@@ -570,7 +576,8 @@ func _input(event: InputEvent) -> void:
 	if _overlay_open() or _loading:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if _panel != Sheet.NONE:
+		# The stats question waits for an answer: no way round it but YES or NO.
+		if _panel != Sheet.NONE and _panel != Sheet.STATS:
 			_close_panel()
 		return
 	# A button acts when the finger lifts on it (press.gd); a tap that
@@ -615,6 +622,13 @@ func _tap(what: String) -> void:
 				_begin_name_edit()
 		"account":
 			account_panel.open()
+		"stats_yes", "stats_no":
+			Consent.set_stats(what == "stats_yes")
+			print("MENU play stats: %s" % ("yes" if Consent.stats_yes() else "no"))
+			_panel = Sheet.NONE
+		"stats_on", "stats_off":
+			if (what == "stats_on") != Consent.stats_yes():
+				Consent.set_stats(what == "stats_on")
 		"dev":
 			get_tree().change_scene_to_file.call_deferred(SELECT_SCENE)
 
@@ -727,6 +741,10 @@ func draw_overlay(c: CanvasItem) -> void:
 		# their tap targets are dropped and only the sheet's are live.
 		_rects = {}
 		_draw_settings(c, screen, font)
+	elif _panel == Sheet.STATS:
+		c.draw_rect(Rect2(Vector2.ZERO, screen), Color(0.04, 0.05, 0.08, 0.72), true)
+		_rects = {}
+		_draw_stats_question(c, screen, font)
 
 
 # THE LAST over GAME, centred, as the mockup stacks it. The lettering is
@@ -892,7 +910,7 @@ func _draw_name_chip(c: CanvasItem, screen: Vector2, font: Font, a: float) -> vo
 # chosen side of a switch is light glass, the other dark; ACCOUNT is the
 # leaderboard's amber, DISABLED when this build has no Talo key.
 # ------------------------------------------------------------
-const SHEET := Vector2(540.0, 480.0)
+const SHEET := Vector2(540.0, 500.0)
 
 func _draw_settings(c: CanvasItem, screen: Vector2, font: Font) -> void:
 	var panel := Rect2(screen * 0.5 - SHEET * 0.5, SHEET)
@@ -912,7 +930,10 @@ func _draw_settings(c: CanvasItem, screen: Vector2, font: Font) -> void:
 	c.draw_line(xc + Vector2(-8, 8), xc + Vector2(8, -8), Color.WHITE, 3.0, true)
 
 	# Sound: the effects and the music, each on its own (Progress).
-	for row in [["EFFECTS", "effects", Progress.effects_on, 92.0], ["MUSIC", "music", Progress.music_on, 170.0]]:
+	var rows := [["EFFECTS", "effects", Progress.effects_on, 92.0], ["MUSIC", "music", Progress.music_on, 162.0]]
+	if Talo.configured():
+		rows.append(["PLAY STATS", "stats", Consent.stats_yes(), 232.0])
+	for row in rows:
 		var top: float = py + float(row[3])
 		var on: bool = row[2]
 		Hud.tracked(c, Hud.bold(), String(row[0]), Vector2(px + 40.0, top + 40.0), 16, 2.0, Color(1, 1, 1, 0.9))
@@ -925,24 +946,24 @@ func _draw_settings(c: CanvasItem, screen: Vector2, font: Font) -> void:
 		Hud.button(c, off_rect, "OFF", "chosen" if not on else "glass", _press.state(key + "_off"), 16, 1.0, _press.scale(key + "_off"))
 
 	# Nickname: the name in a glass field (tap it, or EDIT, to type one).
-	Hud.tracked(c, Hud.bold(), "NAME", Vector2(px + 40.0, py + 272.0), 16, 2.0, Color(1, 1, 1, 0.9))
-	var field := Rect2(Vector2(px + 40.0, py + 286.0), Vector2(236.0, TAP_MIN))
+	Hud.tracked(c, Hud.bold(), "NAME", Vector2(px + 40.0, py + 326.0), 16, 2.0, Color(1, 1, 1, 0.9))
+	var field := Rect2(Vector2(px + 40.0, py + 336.0), Vector2(236.0, TAP_MIN))
 	_rects["name_field"] = field
 	if not _editing_name:
 		Hud.button(c, field, Profile.username, "glass", _press.state("name_field", not Profile.claimed), 18, 1.0, _press.scale("name_field"))
 	if Profile.claimed:
-		c.draw_string(font, Vector2(px + 292.0, py + 326.0), "your account name",
+		c.draw_string(font, Vector2(px + 292.0, py + 376.0), "your account name",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.6))
 	else:
-		var rnd := Rect2(Vector2(px + 288.0, py + 286.0), Vector2(116.0, TAP_MIN))
-		var ed := Rect2(Vector2(px + 412.0, py + 286.0), Vector2(88.0, TAP_MIN))
+		var rnd := Rect2(Vector2(px + 288.0, py + 336.0), Vector2(116.0, TAP_MIN))
+		var ed := Rect2(Vector2(px + 412.0, py + 336.0), Vector2(88.0, TAP_MIN))
 		_rects["random"] = rnd
 		_rects["edit"] = ed
 		Hud.button(c, rnd, "RANDOM", "glass", _press.state("random"), 14, 1.0, _press.scale("random"))
 		Hud.button(c, ed, "EDIT", "glass", _press.state("edit"), 14, 1.0, _press.scale("edit"))
 
 	# The account: the existing panel, nothing new.
-	var acc := Rect2(Vector2(px + 40.0, py + 380.0), Vector2(pw - 80.0, 72.0))
+	var acc := Rect2(Vector2(px + 40.0, py + 414.0), Vector2(pw - 80.0, 64.0))
 	if Talo.configured():
 		_rects["account"] = acc
 		var as_ := _press.state("account")
@@ -955,4 +976,33 @@ func _draw_settings(c: CanvasItem, screen: Vector2, font: Font) -> void:
 		Hud.centre_text(c, font, "post your distance to the leaderboard", mid + Vector2(0, 15), 12, Color(ink, 0.75))
 	else:
 		Hud.button(c, acc, "ACCOUNTS ARE NOT SET UP IN THIS BUILD", "glass", Hud.Btn.DISABLED, 13)
+	Hud.unzoom(c)
+
+
+# THE PLAY STATS QUESTION (STEP_6_BRIEF_RETURNS.md, 2026-12-14; Milko's
+# "the question is okey"). Asked once, over the menu; YES is the main
+# action, NO THANKS is as easy to reach. Changeable in SETTINGS.
+const STATS_CARD := Vector2(600.0, 330.0)
+const STATS_LINES := [
+	"Send anonymous play stats: the days you play,",
+	"how many runs, and your best distance.",
+	"No name, no account. Change it any time in SETTINGS.",
+]
+
+func _draw_stats_question(c: CanvasItem, screen: Vector2, font: Font) -> void:
+	var panel := Rect2(screen * 0.5 - STATS_CARD * 0.5, STATS_CARD)
+	Hud.zoom(c, panel.get_center(), Hud.intro_k(_panel_age))
+	Hud.card(c, panel)
+	var cx := panel.get_center().x
+	var py := panel.position.y
+	Hud.title(c, Hud.bold(), "HELP TEST THE GAME?", cx, py + 58.0, 24, 4.0, Color.WHITE)
+	for i in STATS_LINES.size():
+		Hud.centre_text(c, font, STATS_LINES[i], Vector2(cx, py + 110.0 + 28.0 * i), 17, Color(Palette.TEXT, 0.95))
+	var w := 230.0
+	var yes := Rect2(Vector2(cx - w - 12.0, py + 220.0), Vector2(w, TAP_MIN + 6.0))
+	var no := Rect2(Vector2(cx + 12.0, py + 220.0), Vector2(w, TAP_MIN + 6.0))
+	_rects["stats_yes"] = yes
+	_rects["stats_no"] = no
+	Hud.button(c, yes, "YES, SEND", "go", _press.state("stats_yes"), 18, 1.0, _press.scale("stats_yes"))
+	Hud.button(c, no, "NO THANKS", "glass", _press.state("stats_no"), 18, 1.0, _press.scale("stats_no"))
 	Hud.unzoom(c)
