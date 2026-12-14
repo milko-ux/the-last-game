@@ -1,6 +1,27 @@
 # Phase R prototype — "an album you survive"
 
-## Where we are (2026-12-13) — start here
+## Where we are (2026-12-14) — start here
+
+### START HERE (2026-12-14): THE INTERFACE IN DIRECTION C BUILT — MILKO JUDGES IT ON THE NOTHING PHONE; THEN THE iPHONE 0.11.0
+
+**What happened 2026-12-14 (all local commits, nothing pushed since `255852e`):**
+- **0.10.0 uploaded to TestFlight (`c96f4af`) — stale:** the play stats question came right after it. Don't add 0.10.0 to the Friends group; **0.11.0 replaces it** (memory rule: plan the whole sequence before any upload).
+- **Measuring returns built and proven** (`STEP_6_BRIEF_RETURNS.md`, sections 0–3, `0c36ebb`..`9aedb97`): the opt-in play stats question (`autoload/consent.gd`, YES / NO THANKS, changeable in Settings), one anonymous `app_open` note per app start (`autoload/talo.gd` PLAY STATS: build, platform, days since first launch, runs, best; a random device ID, deleted on NO), `tools/stats_check.gd` (the live check, PASS), `tools/returns.py` (cohorts: next day / within a week; the admin key lives at `~/.thelastgame/talo_admin_key`, never in the repo). The game's Talo key now has `write:events` (Milko, 2026-12-14). Milko's own note from the cable app arrived (dev-flagged). **Section 4 of that brief (this proof + the CLAUDE.md repo map lines) is still to write.**
+- **3 lives for every player from the first second** (`9d383a7`, Milko: the free lap 0's die loop "just doesn't make sense").
+- **THE INTERFACE IN DIRECTION C** (`STEP_6_BRIEF_UI_C.md`, sections 0–4, `1f0805a`..`fd0afab`). Milko: the old menu "looks really AI-slop", buttons "like old JavaScript from a 2000 website". He picked direction C ("Instrument") in the menu lab (https://claude.ai/artifact/7Ekf9U6XEejzBGTAqDF7LG) and **register button v2** (v1, the all-gold one, kept in the lab as an example):
+  - Type: Geist + Geist Mono (`assets/fonts/`, SIL OFL), the game's default font. Kit (`prototype/hud.gd`): flat smoked glass with a hairline edge, paper-white main action, gold only for the prize, sage for "on"; `switch`, `comet`, `sweep`, `burst`, `rise`, `register_button`, `register_info`.
+  - Menu: title top-left in ink, profile top-right, season panel bottom-left with a gold meter, PLAY bottom-right (paper, light sweep, LAP / ×1.08), the scarf tag; everything on a stagger.
+  - Settings slides in from the right (switch rows, the name, the register button / Account); the stats question as a glass card.
+  - End screen: numbers left, actions right (RETRY paper, SHARE + MENU glass), **the register button over RETRY for a guest whose run would make page 0** (rank from `Talo.next_place_above`'s scores). Pause and the count-in in C.
+  - Headless: runs, menu, settings, stats question, end screen with the register button forced, pause, leaderboard, account panel — 0 script errors.
+- **Installed on the Nothing Phone 2026-12-14** (debug cable build of `fd0afab`). No phone screenshot yet: the phone was asleep.
+
+**NEXT:**
+1. **Milko on the Nothing Phone:** the menu, Settings (the register button's rolling number and orbiting spark), the stats question (Settings → Play stats), a run to the end screen, pause, the leaderboard, the account panel. Code takes screenshots only while the game is in front.
+2. Fix what he flags; the leaderboard screen and account panel only took the new kit — expect layout touch-ups. Check the `mem` readout: the new fonts add glyph caches per weight × size.
+3. Brief section 5 (proof) + returns brief section 4; commit `project.godot`'s **0.11.0** bump (uncommitted) and `tools/stats_check.gd.uid`.
+4. **Then the iPhone 0.11.0:** `--export-release "iOS"` → archive → upload; Milko adds **0.11.0** (not 0.10.0) to the Friends group. One build carrying the ramp, the stats question, 3 lives and the new interface.
+5. Later: Google Play (account pending approval: AAB/Gradle, release keystore, ask before the first upload — the package name locks), Android share sheet, Android audio latency (~95 ms, see below), store basics (icon, privacy policy incl. play stats).
 
 ### START HERE (2026-12-13, later): THE PHONE TEST MOVES TO ANDROID (Nothing Phone 3) — CABLE APP INSTALLED
 
