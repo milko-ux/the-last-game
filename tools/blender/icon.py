@@ -97,7 +97,7 @@ cam = bpy.data.objects.new("cam", cam_data); bpy.context.scene.collection.object
 cam.location = cpos
 cam.rotation_euler = (look - cpos).to_track_quat("-Z", "Y").to_euler()
 if SHOT == "peek":
-    cam.data.shift_y = -0.22    # the creature sits low in frame, rising from the bottom edge
+    cam.data.shift_y = 0.24     # the creature sits low in frame, rising from the bottom edge
 bpy.context.scene.camera = cam
 
 # --- the ground's shadow (full): a shadow catcher under the feet
