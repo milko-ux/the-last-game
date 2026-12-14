@@ -2,7 +2,7 @@
 
 ## Where we are (2026-12-14) — start here
 
-### START HERE (2026-12-14, late): 0.11.0 UPLOADED TO TESTFLIGHT — THE INTERFACE IN C PASSED ON THE PHONE
+### START HERE (2026-12-15): 0.11.0 ON TESTFLIGHT, THE BRAND DONE — NEXT: WATCH THE TESTERS, THEN THE SEASON FRAMED
 
 **0.11.0 is uploaded** (2026-12-14 23:54, export-release, version 0.11.0 / build 0.11.0, `se.karrot.thelastgame`): the speed ramp, the play stats question, 3 lives from the first second, the interface in direction C. **Milko: add 0.11.0 (NOT 0.10.0) to the Friends group** once Apple has processed it.
 - **Milko's verdict on the Nothing Phone:** "Everything looks good now. Great update, feels clean and serious." His one note fixed (`5b0324f`): the scarf tag moved from over the creature's head to the right, on PLAY. Black box: menu flat 16.7 ms, mem 81 MB.
@@ -11,7 +11,7 @@
 - Pushed by Milko (`255852e..2171537`).
 
 **WHAT'S LEFT OF STEP 6** (`docs/ROADMAP.md`; done when testers keep coming back and there are no known crashes), in order:
-1. **The logotype and the app icon — BUILT 2026-12-15** (`3231042`, `43e8064`). Milko designed them in the Claude desktop app from `docs/DESIGN_HANDOFF.md` (every brand and store piece with its size) and the creature renders from `tools/blender/icon.py` (our own model, Blender headless → `../the-last-game-build/design/`). In `assets/brand/`, wired for iOS (icon + launch storyboard), Android (adaptive layers) and the boot splash (cream `#F7E2D0`, Godot's logo gone). The creature's dark speck on the crown painted out of the model's texture (in the game too). **Installed on the Nothing Phone; Milko checks the home-screen icon and the launch screen.** It reaches iPhone testers with the next TestFlight build (0.11.1) — Code proposes riding along with the season (item 3) rather than an icon-only build. Store screenshots / feature graphic (handoff items 6–9) wait for item 4.
+1. **The logotype and the app icon — BUILT 2026-12-15** (`3231042`, `43e8064`). Milko designed them in the Claude desktop app from `docs/DESIGN_HANDOFF.md` (every brand and store piece with its size) and the creature renders from `tools/blender/icon.py` (our own model, Blender headless → `../the-last-game-build/design/`). In `assets/brand/`, wired for iOS (icon + launch storyboard), Android (adaptive layers) and the boot splash (cream `#F7E2D0`, Godot's logo gone). The creature's dark speck on the crown painted out of the model's texture (in the game too). **Milko on the Nothing Phone 2026-12-15: the icon "looks good". DONE.** The three creature renders in `../the-last-game-build/design/` are re-rendered from the fixed model (the full shot's shadow re-tinted lilac by hand after each render — `icon.py` leaves it black). It reaches iPhone testers with the next TestFlight build (0.11.1) — Code proposes riding along with the season (item 3) rather than an icon-only build. Store screenshots / feature graphic (handoff items 6–9) wait for item 4.
 2. **Watch the testers:** `python3 tools/returns.py` from 2026-12-15 (next day / within a week); fix what they hit.
 3. **The season, framed:** a start and an end date, a countdown on the season card, the board reset each season (today the season is only the seed 20260901).
 4. **Store pages:** screenshots, a short video, the privacy policy (must describe the play stats), App Privacy / Data safety.
