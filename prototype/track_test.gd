@@ -141,12 +141,14 @@ var _lap_now := -1
 var _start_z := 0.0                  # where the player stands at the start of this run
 var _load_phase := 0                 # 0 generate lap 0, 1 build its nodes, 2 prewarm + reveal
 
-# Lives in the endless run (section 4). A graduated player has RUN_LIVES
-# for the whole run; a death costs one, freezes, rewinds the song to the
+# Lives in the endless run (section 4). EVERY player has RUN_LIVES for
+# the whole run; a death costs one, freezes, rewinds the song to the
 # last checkpoint (exactly what levels 2+ do); none left = the run is
-# over. A NEW player's lap 0 costs no lives (exactly level 1): theirs
-# start at RUN_LIVES when they cross into lap 1. rules.gd still decides
-# what is lethal; this scene is the referee.
+# over. Until 2026-12-14 a NEW player's lap 0 cost no lives (level 1's
+# rule) and theirs started at lap 1 -- Milko on the Nothing Phone: the
+# endless die-and-rewind loop "just doesn't make sense". A new player
+# still gets lap 0's easier layout; only the lives are the same for all.
+# rules.gd still decides what is lethal; this scene is the referee.
 const RUN_LIVES := 3
 # PAUSE (2026-09-22). The song and the clock stop together
 # (BeatClock.pause(), the death freeze's own call) and start together
@@ -294,8 +296,8 @@ func _ready_endless() -> void:
 	_lap_knobs[Rules.START_LAP] = knobs
 	_job = LapGen.begin(BeatClock, Rules.START_LAP, graduated)
 	_job_started_ms = Time.get_ticks_msec()
-	_lives_on = graduated
-	lives = RUN_LIVES if graduated else 0
+	_lives_on = true
+	lives = RUN_LIVES
 	if Rules.LIVES_OVERRIDE >= 0:
 		# The bots measure the course, not the lives (unless asked to: lives=1).
 		_lives_on = Rules.LIVES_OVERRIDE > 0
@@ -706,13 +708,10 @@ func _tick_course(t: float, z_back: float) -> void:
 		knobs = _lap_knobs.get(lap, knobs)
 		motion.knobs = knobs
 		if lap >= 1 and not graduated:
-			# The one flag: from now on lap 0 no longer teaches...
+			# The one flag: from now on lap 0 no longer teaches. (The
+			# lives are the run's from its start: no top-up here.)
 			graduated = true
 			Progress.set_graduated()
-			# ...and the new player's lives start here.
-			if Rules.LIVES_OVERRIDE < 0:
-				_lives_on = true
-				lives = RUN_LIVES
 	var next := maxi(lap, Rules.START_LAP) + 1
 	if _job == null and not field.has_lap(next):
 		_job = LapGen.begin(BeatClock, next, true)

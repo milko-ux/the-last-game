@@ -42,7 +42,7 @@ var fps := 30                 # fps=60: the rate the game really runs at (30 = c
 var kill_bar := 0             # kill_bar=N: stand still from run bar N until ONE death (the rewind test), then carry on
 var kill_count := 1           # kill_count=N: ...until N deaths in a row (the memory test: 20 deaths, 2026-09-24)
 var _kill_deaths := -1
-var with_lives := false      # lives=1: the run's own lives (3 for a graduated player) instead of none
+var with_lives := false      # lives=1: the run's own lives (3, every player since 2026-12-14) instead of none
 # Endless: one validator path per lap. The game trusts shipped verdicts
 # and keeps no path, so the bot validates each lap itself, in slices of
 # BOT_VALIDATE_USEC per frame while the lap before it is being played.
