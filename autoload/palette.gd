@@ -43,3 +43,15 @@ const NEON := 2.0
 
 func glow(c: Color, amount: float = NEON) -> Color:
 	return Color(c.r * amount, c.g * amount, c.b * amount, c.a)
+
+
+# THE TYPE (STEP_6_BRIEF_UI_C.md, 2026-12-14): the game's default font is
+# Geist (assets/fonts/, SIL Open Font License), set here -- the first
+# autoload -- before any screen draws, so every label, LineEdit and
+# ThemeDB.fallback_font call site uses it. The weights live in hud.gd
+# (Hud.geist / Hud.mono / Hud.bold).
+func _ready() -> void:
+	var fv := FontVariation.new()
+	fv.base_font = load("res://assets/fonts/Geist.ttf")
+	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 450}
+	ThemeDB.fallback_font = fv

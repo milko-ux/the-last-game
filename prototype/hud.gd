@@ -348,102 +348,106 @@ const PILL_BODY := Color(0.13, 0.11, 0.22)
 
 
 # ============================================================
-# THE UI KIT (2026-10-22/23, roadmap step 4: "every screen looks
-# designed"). One set of parts every screen draws with -- the menu, its
-# settings sheet, the leaderboard, the account panel, the pause panel and
-# the end screen -- so they read as one game:
-#   capsule_button  the layered button (below), in three states
+# THE UI KIT -- DIRECTION C, "INSTRUMENT" (STEP_6_BRIEF_UI_C.md,
+# 2026-12-14). Milko on the Nothing Phone: the layered capsules "look like
+# old JavaScript from a 2000 website" -- he picked C in the menu lab
+# (https://claude.ai/artifact/7Ekf9U6XEejzBGTAqDF7LG). One set of parts
+# every screen draws with (the menu, settings, the leaderboard, the
+# account panel, pause and the end screen), so they read as one game:
+#   capsule_button  a flat smoked-glass (or paper) body with a hairline
+#                   edge, radius 12 -- no gloss, no lip, no glow
 #   button          a capsule_button with its label, in a named STYLE
-#   card            the rounded dark-glass panel a sheet sits on
-#   title / tracked the white, tracked, outlined lettering of the menu
-# The layout and buttons follow docs/concept/UI/ref-menu.png and
-# ref-button-layers.png; the states follow ref-button-states.png. A
-# button acts when the finger LIFTS on it (prototype/press.gd), so the
-# pressed state is what the finger is holding down.
+#   card            the smoked-glass panel a sheet sits on
+#   switch          a thin track, a knob that slides, sage when on
+#   title / tracked tracked lettering (Geist), no outline
+# Type: Geist for words, Geist Mono for numbers and small labels
+# (assets/fonts/, SIL Open Font License). A button acts when the finger
+# LIFTS on it (prototype/press.gd): PRESSED is what the finger is holding.
 # ============================================================
 enum Btn { NORMAL, PRESSED, DISABLED }
-const PRESS_SINK := 4.0              # how far a pressed body sinks onto its lip
-const GLASS_TOP := Color(0.36, 0.32, 0.5)
-const GLASS_BOTTOM := Color(0.13, 0.11, 0.22)       # PILL_BODY
-const INK := Color(0.05, 0.17, 0.2)                 # the label on the cyan scarf teaser
-# A STYLE is [body top, body bottom, label colour, glow].
-#   go     dark sage green (WorldPalette.ACTION): THE main action of a
-#          screen, one per screen, used for nothing else (PLAY, RESUME,
-#          RETRY) -- 2026-10-23, the "one accent for the main action"
-#          rule. It was cyan; Milko: "feels too much like AI-slop", and he
-#          picked the scarf label's dark green, which reads cleaner.
-#   chosen light glass, dark label: the chosen side of a switch or tab
-#   glass  dark glass, white label: everything else
-#   goal   amber: joining the leaderboard
-#   danger the lethal magenta: deleting the account
-#   scarf  the scarf teaser over the menu's creature: the cyan the main
-#          action gave up (Milko's swap, 2026-10-23)
+const PRESS_SINK := 0.0              # C does not sink: a press tightens (press.gd) and lights the edge
+# The smoked glass: GLASS_TOP over GLASS_BOTTOM is a barely-there
+# gradient; every caller that passed the old pair gets C's glass.
+const GLASS_TOP := Color(0.125, 0.11, 0.205, 0.88)
+const GLASS_BOTTOM := Color(0.075, 0.066, 0.135, 0.9)
+const UI_RADIUS := 12.0
+const UI_LINE := Color(1, 1, 1, 0.2)          # the hairline edge on glass
+const UI_TXT := Color(0.961, 0.953, 0.984)    # white type, a touch of lilac
+const UI_MUTE := Color(0.961, 0.953, 0.984, 0.62)
+const UI_PAPER := Color(0.961, 0.953, 0.984)  # the main action's body
+const UI_INK := Color(0.082, 0.075, 0.122)    # type on paper and on the sky
+const UI_GOLD := Color(0.953, 0.753, 0.416)   # the prize (the season, the register rank)
+const UI_SAGE := Color(0.561, 0.816, 0.635)   # "on"
+const INK := UI_INK
+# A STYLE is [body top, body bottom, label colour, edge colour].
+#   go     paper-white, ink label: THE main action of a screen, one per
+#          screen (PLAY, RESUME, RETRY, YES)
+#   chosen paper at low strength: the chosen side of a tab
+#   glass  smoked glass, white label: everything else
+#   goal   glass with a gold edge and gold label: the leaderboard
+#   danger the lethal magenta's edge and label on glass: deleting the account
+#   scarf  glass with the cyan edge: the scarf teaser (cyan = the scarf)
 static func style(name: String) -> Array:
 	match name:
 		"go":
-			return [WorldPalette.ACTION.darkened(0.15), WorldPalette.ACTION.darkened(0.5), Color.WHITE, 0.6]
+			return [UI_PAPER, UI_PAPER.darkened(0.04), UI_INK, Color(1, 1, 1, 0.0)]
 		"goal":
-			return [WorldPalette.GOAL.lightened(0.35), WorldPalette.GOAL.darkened(0.15), Color(0.2, 0.11, 0.0), 0.5]
+			return [Color(0.2, 0.15, 0.08, 0.9), Color(0.13, 0.09, 0.05, 0.92), UI_GOLD, Color(UI_GOLD, 0.75)]
 		"danger":
-			return [WorldPalette.LETHAL_LIVE.lightened(0.2), WorldPalette.LETHAL_LIVE.darkened(0.3), Color.WHITE, 0.0]
+			return [GLASS_TOP, GLASS_BOTTOM, WorldPalette.LETHAL_LIVE.lightened(0.3), Color(WorldPalette.LETHAL_LIVE.lightened(0.2), 0.8)]
 		"scarf":
-			return [WorldPalette.SAFE.lightened(0.45), WorldPalette.SAFE.darkened(0.2), INK, 0.5]
+			return [GLASS_TOP, GLASS_BOTTOM, WorldPalette.SAFE.lightened(0.35), Color(WorldPalette.SAFE, 0.7)]
 		"chosen":
-			return [Color(0.95, 0.94, 0.99), Color(0.74, 0.71, 0.86), GLASS_BOTTOM, 0.0]
-	return [GLASS_TOP, GLASS_BOTTOM, Color.WHITE, 0.0]
+			return [Color(UI_PAPER, 0.92), Color(UI_PAPER.darkened(0.06), 0.92), UI_INK, Color(1, 1, 1, 0.0)]
+	return [GLASS_TOP, GLASS_BOTTOM, UI_TXT, UI_LINE]
 
 
-# THE CAPSULE BUTTON (2026-10-22). The layers of ref-button-layers.png,
-# bottom up: a soft glow in the tint, a drop shadow, a darker lip under
-# the body, the body (a vertical gradient), a gloss band over its top
-# half, and a thin light along the top edge. The references are neon on
-# black; on the canyon's light sky the drop shadow and the lip carry the
-# depth and the glow is only a breath. A square rect makes a round button.
-# PRESSED: the body sinks PRESS_SINK onto its lip, the glow and the gloss
-# go down, the body darkens a touch. DISABLED: the body goes grey and
-# half see-through, no glow.
-static func capsule_button(c: CanvasItem, rect: Rect2, top: Color, bottom: Color, a: float, glow := 0.0, state := Btn.NORMAL) -> void:
-	var gloss_a := 0.35
+# THE BUTTON BODY. `top` / `bottom` are its fill (a barely-there vertical
+# gradient); the edge is a hairline -- `edge` when given, else white on a
+# dark body and nothing on a light one. PRESSED: the edge goes bright and
+# the body lifts a touch (the squash itself is press.gd's scale). DISABLED:
+# grey and half see-through. `glow` is kept for the callers' signature and
+# reads as the edge's strength (0 = the default edge).
+static func capsule_button(c: CanvasItem, rect: Rect2, top: Color, bottom: Color, a: float, glow: Variant = 0.0, state := Btn.NORMAL, edge = null) -> void:
+	if glow is Color and edge == null:   # a STYLE's 4th entry passed where the old glow went
+		edge = glow
+	var light := top.get_luminance() > 0.6
+	var e: Color = edge if edge != null else (Color(0, 0, 0, 0) if light else UI_LINE)
 	if state == Btn.DISABLED:
-		var grey := Color(0.55, 0.55, 0.6)
-		top = top.lerp(grey, 0.7)
-		bottom = bottom.lerp(grey.darkened(0.4), 0.7)
-		a *= 0.55
-		glow = 0.0
-		gloss_a = 0.2
-	for i in 3:
-		var g := 4.0 + 5.0 * i
-		if glow > 0.0:
-			_round(c, rect.grow(g), -1.0, Color(top, glow * (0.12 - 0.035 * i) * a * (0.35 if state == Btn.PRESSED else 1.0)))
-	_round(c, Rect2(rect.position + Vector2(0, 9), rect.size).grow(1.0), -1.0, Color(PILL_BODY, 0.22 * a))
-	_round(c, Rect2(rect.position + Vector2(0, 5), rect.size), -1.0, Color(bottom.darkened(0.35), a))
-	var body := rect
-	if state == Btn.PRESSED:
-		body.position.y += PRESS_SINK
-		top = top.darkened(0.08)
-		bottom = bottom.darkened(0.08)
-		gloss_a = 0.18
-	_round(c, body, -1.0, Color(top, a), Color(bottom, a))
-	var r := minf(body.size.x, body.size.y) * 0.5
-	var gloss := Rect2(body.position + Vector2(r * 0.4, body.size.y * 0.07), Vector2(body.size.x - r * 0.8, body.size.y * 0.42))
-	_round(c, gloss, -1.0, Color(1, 1, 1, gloss_a * a), Color(1, 1, 1, 0.0))
-	_top_light(c, body, -1.0, 0.7 * a)
+		var grey := Color(0.5, 0.5, 0.56, 0.55)
+		top = top.lerp(grey, 0.75)
+		bottom = bottom.lerp(grey, 0.75)
+		e = Color(e, e.a * 0.4)
+		a *= 0.6
+	elif state == Btn.PRESSED:
+		top = top.lightened(0.06) if not light else top.darkened(0.06)
+		bottom = bottom.lightened(0.06) if not light else bottom.darkened(0.06)
+		e = Color(1, 1, 1, 0.85) if not light else Color(UI_SAGE, 1.0)
+	var r := minf(UI_RADIUS, rect.size.y * 0.5)
+	# a soft shadow under it, so glass reads on the pale sky
+	_round(c, Rect2(rect.position + Vector2(0, 6), rect.size).grow(-2.0), r, Color(0.05, 0.03, 0.1, 0.16 * a))
+	_round(c, rect, r, Color(top, top.a * a), Color(bottom, bottom.a * a))
+	if e.a > 0.0:
+		_outline(c, rect, r, Color(e, e.a * a), 1.5)
+	if state == Btn.PRESSED and light:
+		_outline(c, rect.grow(2.5), r + 2.5, Color(UI_SAGE, 0.9 * a), 2.5)
 
 
-# How far a button's face has moved (labels and icons move with it).
-static func sink(state: int) -> Vector2:
-	return Vector2(0, PRESS_SINK) if state == Btn.PRESSED else Vector2.ZERO
+# How far a button's face has moved (labels and icons move with it): C
+# does not sink, so nothing moves.
+static func sink(_state: int) -> Vector2:
+	return Vector2.ZERO
 
 
-# A capsule_button in a STYLE with its label centred on it (bold), drawn
-# `k` times its size around its centre (press.gd's squash and spring).
+# A capsule_button in a STYLE with its label centred on it, drawn `k`
+# times its size around its centre (press.gd's squash and spring).
 static func button(c: CanvasItem, rect: Rect2, label: String, style_name := "glass", state := Btn.NORMAL, size := 16, a := 1.0, k := 1.0) -> void:
 	push(c, rect.get_center(), k)
 	var st := style(style_name)
-	capsule_button(c, rect, st[0], st[1], a, st[3], state)
+	capsule_button(c, rect, st[0], st[1], a, 0.0, state, st[3])
 	var ink: Color = st[2]
 	var ia := a * (0.5 if state == Btn.DISABLED else 1.0)
-	centre_text(c, bold(), label, rect.get_center() + sink(state) + Vector2(0, -1), size, Color(ink, ia))
+	centre_text(c, geist(600), label, rect.get_center() + Vector2(0, -1), size, Color(ink, ink.a * ia))
 	pop_t(c)
 
 
@@ -497,16 +501,14 @@ static func pop_t(c: CanvasItem) -> void:
 	c.draw_set_transform_matrix(_base)
 
 
-# THE CARD: a sheet's rounded dark-glass panel -- a drop shadow, the
-# glass body (the buttons' glass, a gradient), a faint rim and the light
-# along its top edge.
-const CARD_RADIUS := 26.0
+# THE CARD: a sheet's smoked-glass panel -- a soft shadow, the glass (a
+# barely-there gradient) and the hairline edge. Radius 14.
+const CARD_RADIUS := 14.0
 
 static func card(c: CanvasItem, rect: Rect2, a := 1.0) -> void:
-	_round(c, Rect2(rect.position + Vector2(0, 12), rect.size).grow(2.0), CARD_RADIUS, Color(PILL_BODY, 0.3 * a))
-	_round(c, rect, CARD_RADIUS, Color(GLASS_TOP.darkened(0.25), 0.96 * a), Color(GLASS_BOTTOM.darkened(0.15), 0.97 * a))
-	_outline(c, rect, CARD_RADIUS, Color(1, 1, 1, 0.12 * a))
-	_top_light(c, rect, CARD_RADIUS, 0.45 * a)
+	_round(c, Rect2(rect.position + Vector2(0, 14), rect.size).grow(-4.0), CARD_RADIUS, Color(0.04, 0.02, 0.08, 0.28 * a))
+	_round(c, rect, CARD_RADIUS, Color(0.105, 0.092, 0.185, 0.93 * a), Color(0.07, 0.06, 0.125, 0.95 * a))
+	_outline(c, rect, CARD_RADIUS, Color(UI_LINE, UI_LINE.a * a), 1.5)
 
 
 # A filled rounded shape: radius -1 = a capsule (a stadium: half circles
@@ -527,10 +529,10 @@ static func _round(c: CanvasItem, rect: Rect2, radius: float, top: Color, bottom
 	c.draw_polyline_colors(ring, ring_cols, 1.0, true)
 
 
-static func _outline(c: CanvasItem, rect: Rect2, radius: float, col: Color) -> void:
+static func _outline(c: CanvasItem, rect: Rect2, radius: float, col: Color, width := 1.0) -> void:
 	var ring := _round_points(rect, radius)
 	ring.append(ring[0])
-	c.draw_polyline(ring, col, 1.0, true)
+	c.draw_polyline(ring, col, width, true)
 
 
 # The thin light along a shape's top edge.
@@ -575,41 +577,166 @@ static func _round_points(rect: Rect2, radius: float, seg := 7) -> PackedVector2
 	return pts
 
 
-# THE LETTERING. Titles and labels are the default font emboldened (a
-# FontVariation, not a new font file), tracked letter by letter, with a
-# soft dark outline and shadow so white reads on the canyon's light sky.
-static var _bold_font: FontVariation = null
+# THE LETTERING (C, 2026-12-14). Geist for words, Geist Mono for numbers
+# and small labels (assets/fonts/, SIL OFL), each a FontVariation of the
+# variable font at a weight, cached. bold() is Geist 700, so every older
+# call site follows. tracked() spaces letters by `track` (negative =
+# tighter: the big words) with a faint shadow, no outline.
+const GEIST := "res://assets/fonts/Geist.ttf"
+const GEIST_MONO := "res://assets/fonts/GeistMono.ttf"
+static var _fonts := {}
+
+static func _variable(path: String, weight: int) -> Font:
+	var key := "%s@%d" % [path, weight]
+	if not _fonts.has(key):
+		var fv := FontVariation.new()
+		fv.base_font = load(path)
+		fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+		_fonts[key] = fv
+	return _fonts[key]
+
+
+static func geist(weight := 450) -> Font:
+	return _variable(GEIST, weight)
+
+
+static func mono(weight := 500) -> Font:
+	return _variable(GEIST_MONO, weight)
+
 
 static func bold() -> Font:
-	if _bold_font == null:
-		_bold_font = FontVariation.new()
-		_bold_font.base_font = ThemeDB.fallback_font
-		_bold_font.variation_embolden = 0.9
-	return _bold_font
+	return geist(700)
 
 
-static func tracked(c: CanvasItem, font: Font, text: String, at: Vector2, size: int, track: float, col: Color) -> float:
+static func tracked(c: CanvasItem, f: Font, text: String, at: Vector2, size: int, track: float, col: Color) -> float:
 	var x := at.x
-	var shade := Color(PILL_BODY, 0.3 * col.a)
-	var rim := Color(PILL_BODY, 0.22 * col.a)
+	var shade := Color(0.05, 0.03, 0.1, 0.18 * col.a)
 	for i in text.length():
 		var ch := text[i]
-		c.draw_string_outline(font, Vector2(x, at.y), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(3, size / 8), rim)
-		c.draw_string(font, Vector2(x, at.y + 1.5), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, shade)
-		c.draw_string(font, Vector2(x, at.y), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
-		x += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + track
+		c.draw_string(f, Vector2(x, at.y + 1.0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, shade)
+		c.draw_string(f, Vector2(x, at.y), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+		x += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + track
 	return maxf(0.0, x - at.x - track)
 
 
-static func tracked_width(font: Font, text: String, size: int, track: float) -> float:
+static func tracked_width(f: Font, text: String, size: int, track: float) -> float:
 	var w := 0.0
 	for i in text.length():
-		w += font.get_string_size(text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + track
+		w += f.get_string_size(text[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + track
 	return maxf(0.0, w - track)
 
 
-static func title(c: CanvasItem, font: Font, text: String, cx: float, y: float, size: int, track: float, col: Color) -> void:
-	tracked(c, font, text, Vector2(cx - tracked_width(font, text, size, track) * 0.5, y), size, track, col)
+static func title(c: CanvasItem, f: Font, text: String, cx: float, y: float, size: int, track: float, col: Color) -> void:
+	tracked(c, f, text, Vector2(cx - tracked_width(f, text, size, track) * 0.5, y), size, track, col)
+
+
+# A small label in Geist Mono, upper case, tracked wide (C's captions).
+static func label(c: CanvasItem, text: String, at: Vector2, size: int, col: Color, track := 1.6) -> float:
+	return tracked(c, mono(500), text.to_upper(), at, size, track, col)
+
+
+static func label_width(text: String, size: int, track := 1.6) -> float:
+	return tracked_width(mono(500), text.to_upper(), size, track)
+
+
+# ============================================================
+# C'S MOTION AND PARTS (2026-12-14)
+# ============================================================
+# 0 -> 1, ease-out-expo, `age` seconds after `delay`, over `dur`.
+static func rise(age: float, delay := 0.0, dur := 0.6) -> float:
+	if age <= delay:
+		return 0.0
+	var x := clampf((age - delay) / dur, 0.0, 1.0)
+	return 1.0 if x >= 1.0 else 1.0 - pow(2.0, -10.0 * x)
+
+
+# Scale about `at` by k and shift by `off`, on top of the sheet's zoom.
+static func push_off(c: CanvasItem, at: Vector2, k: float, off: Vector2) -> void:
+	c.draw_set_transform_matrix(_base * Transform2D(0.0, Vector2(k, k), 0.0, at * (1.0 - k) + off))
+
+
+# THE SWITCH: a thin rounded track with a hairline, a round knob. `t` is
+# the knob's place, 0 = off .. 1 = on (the caller eases it); on tints the
+# track sage and lights the knob.
+static func switch(c: CanvasItem, rect: Rect2, t: float, a := 1.0) -> void:
+	var r := rect.size.y * 0.5
+	_round(c, rect, -1.0, Color(1, 1, 1, lerpf(0.07, 0.0, t) * a).lerp(Color(UI_SAGE, 0.2 * a), t))
+	_outline(c, rect, -1.0, Color(UI_LINE, UI_LINE.a * a).lerp(Color(UI_SAGE, a), t), 1.5)
+	var kr := r - 4.0
+	var x := lerpf(rect.position.x + r, rect.end.x - r, t)
+	c.draw_circle(Vector2(x, rect.get_center().y), kr, Color(UI_MUTE, a).lerp(Color(UI_SAGE, a), t), true, -1.0, true)
+
+
+# A short bright spark travelling the hairline edge of a rounded rect:
+# `phase` 0..1 around it, `length` a fraction of the perimeter. Drawn as a
+# few segments fading toward the tail, over a faint wide glow.
+static func comet(c: CanvasItem, rect: Rect2, radius: float, phase: float, length: float, col: Color, width := 2.2) -> void:
+	var pts := _round_points(rect, radius, 10)
+	pts.append(pts[0])
+	var lens := PackedFloat32Array([0.0])
+	for i in range(1, pts.size()):
+		lens.append(lens[i - 1] + pts[i].distance_to(pts[i - 1]))
+	var total := lens[lens.size() - 1]
+	const STEPS := 14
+	for j in STEPS:
+		var d0 := fposmod(phase - length * float(j) / STEPS, 1.0) * total
+		var d1 := fposmod(phase - length * float(j + 1) / STEPS, 1.0) * total
+		var p0 := _along(pts, lens, d0)
+		var p1 := _along(pts, lens, d1)
+		if p0.distance_to(p1) > total * 0.5:
+			continue
+		var fade := 1.0 - float(j) / STEPS
+		c.draw_line(p0, p1, Color(col, col.a * 0.25 * fade), width * 3.0, true)
+		c.draw_line(p0, p1, Color(col, col.a * fade), width, true)
+
+
+static func _along(pts: PackedVector2Array, lens: PackedFloat32Array, d: float) -> Vector2:
+	for i in range(1, pts.size()):
+		if lens[i] >= d:
+			var seg := maxf(lens[i] - lens[i - 1], 0.0001)
+			return pts[i - 1].lerp(pts[i], (d - lens[i - 1]) / seg)
+	return pts[pts.size() - 1]
+
+
+# The light sweep across a body (PLAY): a slanted soft band at `x01`
+# (-0.3 .. 1.3 across the rect), kept inside the rect.
+static func sweep(c: CanvasItem, rect: Rect2, x01: float, col: Color, band := 90.0) -> void:
+	var cx := rect.position.x + x01 * rect.size.x
+	var slant := rect.size.y * 0.35
+	var y0 := rect.position.y + 2.0
+	var y1 := rect.end.y - 2.0
+	var lo := rect.position.x + 6.0
+	var hi := rect.end.x - 6.0
+	var xs := [cx - band * 0.5, cx, cx + band * 0.5]
+	var clear := Color(col, 0.0)
+	for h in 2:
+		var a0: float = xs[h]
+		var a1: float = xs[h + 1]
+		var quad := PackedVector2Array([Vector2(clampf(a0 + slant, lo, hi), y0), Vector2(clampf(a1 + slant, lo, hi), y0),
+			Vector2(clampf(a1 - slant, lo, hi), y1), Vector2(clampf(a0 - slant, lo, hi), y1)])
+		if quad[0].distance_to(quad[1]) < 0.5 and quad[3].distance_to(quad[2]) < 0.5:
+			continue
+		var cols := PackedColorArray([clear, col, col, clear]) if h == 0 else PackedColorArray([col, clear, clear, col])
+		c.draw_polygon(quad, cols)
+
+
+# THE BURST: a ring and `n` sparks flying out from `at`, `t` seconds after
+# the tap (0 .. BURST_T). Stateless: the caller keeps the start time.
+const BURST_T := 0.75
+
+static func burst(c: CanvasItem, at: Vector2, t: float, n := 8, col := Color(1, 1, 1), glow := UI_GOLD, reach := 70.0) -> void:
+	if t < 0.0 or t > BURST_T:
+		return
+	var x := t / BURST_T
+	var e := 1.0 - pow(2.0, -8.0 * x)
+	c.draw_arc(at, 10.0 + 80.0 * e, 0.0, TAU, 40, Color(col, 0.8 * (1.0 - x)), maxf(0.6, 2.0 * (1.0 - x)), true)
+	for i in n:
+		var ang := TAU * float(i) / n + 0.37 * float(i % 3)
+		var d := (0.75 + 0.35 * float((i * 7) % 5) / 4.0) * reach * e
+		var p := at + Vector2(cos(ang), sin(ang)) * d
+		var r := lerpf(3.2, 0.8, x)
+		c.draw_circle(p, r * 2.4, Color(glow, 0.25 * (1.0 - x)), true, -1.0, true)
+		c.draw_circle(p, r, Color(col, 1.0 - x), true, -1.0, true)
 
 
 # THE CLAY HEART (2026-10-22, step 4: "clay hearts for lives"). One life,
