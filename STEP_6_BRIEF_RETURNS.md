@@ -62,6 +62,14 @@ single source of truth for consent; the stats answer lives there too.
 - The question and the settings row on the Nothing Phone (cable build) — Milko.
 - README "Where we are", ROADMAP step 6, CLAUDE.md (the repo map).
 
+**Proof (2026-12-14):** `tools/stats_check.gd` PASS (identify + event, a
+`check-` device, dev-flagged); `tools/returns.py --dev` read it back about
+5 minutes later (Talo batches events). On the Nothing Phone Milko answered
+YES; the black box shows "play stats sent: day 0, 0 runs, best 567 m (dev
+build)" at app start and again on the next start; his note arrived in
+Talo. Settings' Play stats switch turns it off and on. Shipped to testers
+in 0.11.0 (TestFlight, 2026-12-14). **Done.**
+
 ## Open, later
 
 - The privacy policy (step 6, store basics) must describe the stats: what, why,
