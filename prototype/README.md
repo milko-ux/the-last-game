@@ -8,7 +8,17 @@
 - **Milko's verdict on the Nothing Phone:** "Everything looks good now. Great update, feels clean and serious." His one note fixed (`5b0324f`): the scarf tag moved from over the creature's head to the right, on PLAY. Black box: menu flat 16.7 ms, mem 81 MB.
 - Both briefs closed: `STEP_6_BRIEF_UI_C.md` (sections 0–5) and `STEP_6_BRIEF_RETURNS.md` (sections 0–4).
 - **Parked:** a hat at 3 km (Milko asked 2026-12-14) waits for ROADMAP step 7 — the roadmap's hat is the golden top hat for the top 3; 3 km is ~5× the board's best (609 m).
-- **NEXT:** the testers play 0.11.0 → `python3 tools/returns.py` shows who comes back (next day / within a week). Then Google Play once the developer account is approved (AAB/Gradle, a release keystore, **ask Milko before the first upload — the package name locks**), the Android share sheet, store basics (a real icon, the privacy policy incl. the play stats, App Privacy / Data safety).
+- Pushed by Milko (`255852e..2171537`).
+
+**WHAT'S LEFT OF STEP 6** (`docs/ROADMAP.md`; done when testers keep coming back and there are no known crashes), in order:
+1. **The logotype and the app icon** — started 2026-12-14 night (Milko: "I want to do it tonight"). The app still ships Godot's robot (`icon.svg`). From our own creature model rendered in Blender (headless) and Geist — no AI images. iOS needs 1024×1024, no transparency; Android an adaptive icon (foreground + background).
+2. **Watch the testers:** `python3 tools/returns.py` from 2026-12-15 (next day / within a week); fix what they hit.
+3. **The season, framed:** a start and an end date, a countdown on the season card, the board reset each season (today the season is only the seed 20260901).
+4. **Store pages:** screenshots, a short video, the privacy policy (must describe the play stats), App Privacy / Data safety.
+5. **Colour-blindness check** of a normal frame (magenta vs cyan never the only cue).
+6. **Google Play closed testing** once the developer account is approved: AAB/Gradle, a release keystore, **ask Milko before the first upload — the package name locks**; the Android share sheet; Android audio latency (~95 ms) if it is ever felt.
+7. Milko: the Instagram + TikTok accounts.
+- **Parked to step 7:** the 3 km hat.
 
 ### (2026-12-14) THE INTERFACE IN DIRECTION C BUILT — MILKO JUDGES IT ON THE NOTHING PHONE; THEN THE iPHONE 0.11.0
 
