@@ -720,6 +720,79 @@ static func sweep(c: CanvasItem, rect: Rect2, x01: float, col: Color, band := 90
 		c.draw_polygon(quad, cols)
 
 
+# THE REGISTER BUTTON, v2 (Milko 2026-12-14: "the best designed button
+# there ever was" -- and, after the all-gold v1, "tone down on the gold").
+# The prize as ONE number: #N in gold mono that rolls down like an
+# odometer (#N+7 -> #N) `age` seconds after the screen opened; one short
+# gold spark orbiting the hairline edge; the player's own numbers in mono,
+# "Claim your spot", "register · free · 20 sec"; a paper-white arrow
+# circle (PLAY's colour: this is the screen's main action). Gold only in
+# the number and the spark. `info`: {"rank": int (0 = none: no number,
+# "Get on the board"), "kick": String}. A press lights the edge and bumps
+# the number; the caller bursts sparks on the lift (burst()).
+# The menu's SETTINGS and the end screen draw it (STEP_6_BRIEF_UI_C.md).
+const REGISTER_SIZE := Vector2(398.0, 104.0)
+
+static func register_button(c: CanvasItem, rect: Rect2, age: float, info: Dictionary, state := Btn.NORMAL, a := 1.0, k := 1.0) -> void:
+	push(c, rect.get_center(), k)
+	capsule_button(c, rect, Color(0.2, 0.18, 0.31, 0.94), Color(0.12, 0.105, 0.2, 0.94), a, 0.0, state, Color(1, 1, 1, 0.2))
+	comet(c, rect, UI_RADIUS, fposmod(age / 5.5, 1.0), 0.075, Color(UI_GOLD, a))
+	var rank := int(info.get("rank", 0))
+	var col := Rect2(rect.position, Vector2(92.0, rect.size.y))
+	var gold := Color(UI_GOLD, a)
+	if rank > 0:
+		var n := 7
+		var p := float(n) * rise(age, 0.35, 1.25)
+		var bump := 1.12 if state == Btn.PRESSED else 1.0
+		push_off(c, col.get_center(), bump, Vector2.ZERO)
+		for i in n + 1:
+			var d := float(i) - p
+			if absf(d) > 1.2:
+				continue
+			var v := str(rank + n - i)
+			var w := mono(600).get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 58).x
+			var y := rect.position.y + 74.0 + d * 46.0
+			c.draw_string(mono(600), Vector2(col.get_center().x - w * 0.5 + 9.0, y), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 58,
+				Color(gold, gold.a * clampf(1.0 - absf(d) * 1.15, 0.0, 1.0)))
+		var hw := mono(600).get_string_size(str(rank), HORIZONTAL_ALIGNMENT_LEFT, -1, 58).x
+		c.draw_string(mono(500), Vector2(col.get_center().x - hw * 0.5 - 9.0, rect.position.y + 52.0), "#", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(gold, 0.75 * gold.a))
+		push(c, rect.get_center(), k)
+	else:
+		c.draw_string(mono(600), Vector2(col.position.x + 20.0, rect.position.y + 66.0), "#–", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(gold, 0.8 * gold.a))
+	var tx := rect.position.x + 106.0
+	label(c, str(info.get("kick", "")), Vector2(tx, rect.position.y + 33.0), 11, Color(UI_MUTE, 0.85 * a), 0.9)
+	tracked(c, geist(700), "Claim your spot" if rank > 0 else "Get on the board", Vector2(tx, rect.position.y + 64.0), 26, -1.3, Color(UI_TXT, a))
+	label(c, "register · free · 20 sec", Vector2(tx, rect.position.y + 85.0), 11, Color(UI_MUTE, 0.7 * a), 0.9)
+	var gc := Vector2(rect.end.x - 42.0, rect.get_center().y)
+	c.draw_circle(gc + Vector2(0, 4), 26.0, Color(0, 0, 0, 0.25 * a), true, -1.0, true)
+	c.draw_circle(gc, 26.0, Color(UI_PAPER, a), true, -1.0, true)
+	var nudge := 0.0
+	var ph := fmod(maxf(age - 1.8, 0.0), 2.4) / 2.4
+	if age > 1.8 and ph > 0.7:
+		nudge = sin((ph - 0.7) / 0.3 * PI) * 4.0
+	var ac := gc + Vector2(nudge, 0)
+	var ink := Color(UI_INK, a)
+	c.draw_line(ac + Vector2(-8, 0), ac + Vector2(8, 0), ink, 2.8, true)
+	c.draw_line(ac + Vector2(2, -6.5), ac + Vector2(8.5, 0), ink, 2.8, true)
+	c.draw_line(ac + Vector2(2, 6.5), ac + Vector2(8.5, 0), ink, 2.8, true)
+	pop_t(c)
+
+
+# What the register button says for a best of `best` metres against a
+# board page of `scores` (best first). rank 0 = not on this page / no run.
+static func register_info(best: int, scores: Array) -> Dictionary:
+	if best <= 0:
+		return {"rank": 0, "kick": "no run on the board yet"}
+	var ahead := 0
+	for sc in scores:
+		if float(sc) > float(best):
+			ahead += 1
+	if scores.size() >= 50 and ahead >= scores.size():
+		return {"rank": 0, "kick": "%s · this season" % metres(best)}
+	var who := "you'd lead the season" if ahead == 0 else ("one player ahead" if ahead == 1 else "%d players ahead" % ahead)
+	return {"rank": ahead + 1, "kick": "%s · %s" % [metres(best), who]}
+
+
 # THE BURST: a ring and `n` sparks flying out from `at`, `t` seconds after
 # the tap (0 .. BURST_T). Stateless: the caller keeps the start time.
 const BURST_T := 0.75

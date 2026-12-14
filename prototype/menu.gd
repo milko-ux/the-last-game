@@ -185,6 +185,8 @@ var _rects := {}
 var _press := Press.new()
 var _age := 0.0                 # seconds since the menu opened (the pop-in)
 var _panel_age := 0.0           # seconds since the settings sheet opened
+var _sw := {}                   # a switch's knob place, 0..1, eased toward its state
+var _bursts := []               # [{"at": Vector2, "t0": float}] the register button's sparks
 # THE SEASON CARD (2026-10-23): the board's page 0, read once when the
 # menu opens -- the player's rank and the gap to the one above, or #1 to
 # beat. "loading" / "ok" / "failed" / "off" (no Talo key). Fails quietly:
@@ -493,6 +495,9 @@ func _process(delta: float) -> void:
 	_tick_idle(delta)
 	_age += delta
 	_panel_age += delta
+	for key in _sw:
+		_sw[key] = move_toward(float(_sw[key]), 1.0 if _switch_on(key) else 0.0, delta * 6.0)
+	_bursts = _bursts.filter(func(b): return _age - float(b.t0) < Hud.BURST_T)
 
 	if _loading:
 		_tick_loading()
@@ -551,6 +556,7 @@ func _fetch_season() -> void:
 		return
 	var entries: Array = res.data.get("entries", [])
 	_season = {}
+	_season["scores"] = entries.map(func(e): return float(e.get("score", 0.0)))
 	if not entries.is_empty():
 		_season["top_name"] = str(entries[0].get("playerAlias", {}).get("identifier", "?"))
 		_season["top_m"] = int(float(entries[0].get("score", 0.0)))
@@ -588,8 +594,14 @@ func _input(event: InputEvent) -> void:
 	var tapped := _press.feed(event, _rects)
 	if tapped != "":
 		_tap(tapped)
-	elif down and _press.key == "" and _panel == Sheet.SETTINGS:
-		_close_panel()
+	elif down and _press.key == "" and _panel == Sheet.SETTINGS and not _settings_rect.has_point(_event_pos(event)):
+		_close_panel()   # a tap beside the panel closes it; one on its empty glass does not
+
+
+func _event_pos(event: InputEvent) -> Vector2:
+	if event is InputEventScreenTouch or event is InputEventMouseButton:
+		return event.position
+	return Vector2(-1, -1)
 
 
 func _tap(what: String) -> void:
@@ -621,7 +633,19 @@ func _tap(what: String) -> void:
 			if not Profile.claimed:
 				_begin_name_edit()
 		"account":
-			account_panel.open()
+			if Talo.logged_in():
+				account_panel.open()
+			else:
+				# The register button: sparks on the lift, then the panel.
+				_bursts.append({"at": _register_go, "t0": _age})
+				get_tree().create_timer(0.32).timeout.connect(account_panel.open)
+		"effects_toggle":
+			Progress.set_effects(not Progress.effects_on)
+		"music_toggle":
+			Progress.set_music(not Progress.music_on)
+		"stats_toggle":
+			Consent.set_stats(not Consent.stats_yes())
+			Talo.send_play_note(true)
 		"stats_yes", "stats_no":
 			Consent.set_stats(what == "stats_yes")
 			print("MENU play stats: %s" % ("yes" if Consent.stats_yes() else "no"))
@@ -738,15 +762,20 @@ func draw_overlay(c: CanvasItem) -> void:
 		Hud.button(c, dev, "DEV", "glass", _press.state("dev"), 13, 0.6 * a)
 	# The settings sheet dims the menu behind it.
 	if _panel == Sheet.SETTINGS:
-		c.draw_rect(Rect2(Vector2.ZERO, screen), Color(0.04, 0.05, 0.08, 0.72), true)
+		var dim := Color(0.05, 0.04, 0.09, 0.62 * Hud.rise(_panel_age, 0.0, 0.4))
+		var clear := Color(dim, 0.0)
+		c.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(screen.x, 0), screen, Vector2(0, screen.y)]),
+			PackedColorArray([Color(dim, dim.a * 0.25), dim, dim, Color(dim, dim.a * 0.25)]))
 		# The sheet is modal: the menu's own buttons are behind it, so
 		# their tap targets are dropped and only the sheet's are live.
 		_rects = {}
 		_draw_settings(c, screen, font)
 	elif _panel == Sheet.STATS:
-		c.draw_rect(Rect2(Vector2.ZERO, screen), Color(0.04, 0.05, 0.08, 0.72), true)
+		c.draw_rect(Rect2(Vector2.ZERO, screen), Color(0.05, 0.04, 0.09, 0.6), true)
 		_rects = {}
 		_draw_stats_question(c, screen, font)
+	for b in _bursts:
+		Hud.burst(c, b.at, _age - float(b.t0), 8, Color(1, 1, 1), Hud.UI_GOLD, 70.0)
 
 
 # ------------------------------------------------------------
@@ -926,104 +955,147 @@ func _draw_name_chip(c: CanvasItem, screen: Vector2, _font: Font, a: float) -> v
 
 
 # ------------------------------------------------------------
-# SETTINGS — sound, the nickname, and the door to the account panel.
-# A Hud card with Hud buttons (2026-10-23: it matches the menu now): the
-# chosen side of a switch is light glass, the other dark; ACCOUNT is the
-# leaderboard's amber, DISABLED when this build has no Talo key.
+# SETTINGS IN C (STEP_6_BRIEF_UI_C.md section 3): a smoked-glass panel
+# sliding in from the right, the world still visible on the left. Rows
+# with mono sub-labels and switches (the whole row is the switch); the
+# name; and the account row -- for a player not signed in, THE REGISTER
+# BUTTON (Hud.register_button, v2): the rank their best would take, as a
+# number that rolls down each time the panel opens.
 # ------------------------------------------------------------
-const SHEET := Vector2(540.0, 500.0)
+const SETTINGS_W := 500.0
+var _settings_rect := Rect2()
+var _register_go := Vector2.ZERO   # where the register button's arrow is (the burst starts there)
 
-func _draw_settings(c: CanvasItem, screen: Vector2, font: Font) -> void:
-	var panel := Rect2(screen * 0.5 - SHEET * 0.5, SHEET)
-	Hud.zoom(c, panel.get_center(), Hud.intro_k(_panel_age))
+func _switch_on(key: String) -> bool:
+	match key:
+		"effects":
+			return Progress.effects_on
+		"music":
+			return Progress.music_on
+		"stats":
+			return Consent.stats_yes()
+	return false
+
+
+func _switch_t(key: String) -> float:
+	if not _sw.has(key):
+		_sw[key] = 1.0 if _switch_on(key) else 0.0
+	var t := float(_sw[key])
+	return t * t * (3.0 - 2.0 * t)
+
+
+func _draw_settings(c: CanvasItem, screen: Vector2, _font: Font) -> void:
+	var slide := Hud.rise(_panel_age, 0.0, 0.55)
+	var panel := Rect2(Vector2(screen.x - 20.0 - SETTINGS_W + (1.0 - slide) * (SETTINGS_W + 40.0), 16.0), Vector2(SETTINGS_W, screen.y - 32.0))
+	_settings_rect = panel
 	Hud.card(c, panel)
-	var px := panel.position.x
-	var py := panel.position.y
-	var pw := panel.size.x
-	Hud.title(c, Hud.bold(), "SETTINGS", panel.get_center().x, py + 52.0, 24, 4.0, Color.WHITE)
-
-	var close := Rect2(Vector2(px + pw - 22.0 - TAP_MIN, py + 18.0), Vector2(TAP_MIN, TAP_MIN))
-	_rects["close"] = close
+	var x0 := panel.position.x + 28.0
+	var x1 := panel.end.x - 74.0                # the notch side keeps its margin
+	var y := panel.position.y
+	Hud.tracked(c, Hud.geist(650), "Settings", Vector2(x0, y + 56.0), 28, -1.2, Hud.UI_TXT)
+	var close := Rect2(Vector2(x1 - 48.0, y + 22.0), Vector2(48.0, 48.0))
+	_rects["close"] = close.grow(9.0)
 	var cs := _press.state("close")
-	Hud.capsule_button(c, close, Hud.GLASS_TOP, Hud.GLASS_BOTTOM, 1.0, 0.0, cs)
-	var xc := close.get_center() + Hud.sink(cs)
-	c.draw_line(xc + Vector2(-8, -8), xc + Vector2(8, 8), Color.WHITE, 3.0, true)
-	c.draw_line(xc + Vector2(-8, 8), xc + Vector2(8, -8), Color.WHITE, 3.0, true)
+	Hud.push(c, close.get_center(), _press.scale("close"))
+	Hud.capsule_button(c, close, Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.02), 1.0, 0.0, cs, Hud.UI_LINE)
+	var xc := close.get_center()
+	c.draw_line(xc + Vector2(-7, -7), xc + Vector2(7, 7), Hud.UI_TXT, 2.2, true)
+	c.draw_line(xc + Vector2(-7, 7), xc + Vector2(7, -7), Hud.UI_TXT, 2.2, true)
+	Hud.pop_t(c)
 
-	# Sound: the effects and the music, each on its own (Progress).
-	var rows := [["EFFECTS", "effects", Progress.effects_on, 92.0], ["MUSIC", "music", Progress.music_on, 162.0]]
+	var rows := [["Effects", "jumps, hits, pickups", "effects"], ["Music", "the song", "music"]]
 	if Talo.configured():
-		rows.append(["PLAY STATS", "stats", Consent.stats_yes(), 232.0])
-	for row in rows:
-		var top: float = py + float(row[3])
-		var on: bool = row[2]
-		Hud.tracked(c, Hud.bold(), String(row[0]), Vector2(px + 40.0, top + 40.0), 16, 2.0, Color(1, 1, 1, 0.9))
-		var on_rect := Rect2(Vector2(px + pw - 40.0 - 214.0, top), Vector2(104.0, TAP_MIN))
-		var off_rect := Rect2(Vector2(px + pw - 40.0 - 104.0, top), Vector2(104.0, TAP_MIN))
-		var key := String(row[1])
-		_rects[key + "_on"] = on_rect
-		_rects[key + "_off"] = off_rect
-		Hud.button(c, on_rect, "ON", "chosen" if on else "glass", _press.state(key + "_on"), 16, 1.0, _press.scale(key + "_on"))
-		Hud.button(c, off_rect, "OFF", "chosen" if not on else "glass", _press.state(key + "_off"), 16, 1.0, _press.scale(key + "_off"))
+		rows.append(["Play stats", "anonymous · helps us test", "stats"])
+	var ry := y + 88.0
+	for i in rows.size():
+		var row: Array = rows[i]
+		var r := Hud.rise(_panel_age, 0.08 + 0.04 * i, 0.5)
+		var key := String(row[2])
+		var rect := Rect2(Vector2(x0, ry), Vector2(x1 - x0, 58.0))
+		_rects[key + "_toggle"] = rect
+		Hud.push_off(c, rect.get_center(), 1.0, Vector2((1.0 - r) * 30.0, 0.0))
+		c.draw_string(Hud.geist(500), Vector2(x0, ry + 27.0), String(row[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(Hud.UI_TXT, r))
+		Hud.label(c, String(row[1]), Vector2(x0, ry + 45.0), 10, Color(Hud.UI_MUTE, 0.8 * r), 0.9)
+		Hud.switch(c, Rect2(Vector2(x1 - 52.0, ry + 15.0), Vector2(52.0, 28.0)), _switch_t(key), r)
+		c.draw_line(Vector2(x0, ry + 58.0), Vector2(x1, ry + 58.0), Color(1, 1, 1, 0.09 * r), 1.0)
+		Hud.pop_t(c)
+		ry += 58.0
 
-	# Nickname: the name in a glass field (tap it, or EDIT, to type one).
-	Hud.tracked(c, Hud.bold(), "NAME", Vector2(px + 40.0, py + 326.0), 16, 2.0, Color(1, 1, 1, 0.9))
-	var field := Rect2(Vector2(px + 40.0, py + 336.0), Vector2(236.0, TAP_MIN))
+	# The name: a mono field (tap it, or EDIT, to type one), RANDOM, EDIT.
+	var nr := Hud.rise(_panel_age, 0.2, 0.5)
+	var ny := ry + 16.0
+	var field := Rect2(Vector2(x0, ny), Vector2(x1 - x0 - 196.0, 52.0))
 	_rects["name_field"] = field
+	Hud.push_off(c, field.get_center(), 1.0, Vector2((1.0 - nr) * 30.0, 0.0))
 	if not _editing_name:
-		Hud.button(c, field, Profile.username, "glass", _press.state("name_field", not Profile.claimed), 18, 1.0, _press.scale("name_field"))
+		Hud.capsule_button(c, field, Color(1, 1, 1, 0.03), Color(1, 1, 1, 0.02), nr, 0.0, _press.state("name_field", not Profile.claimed), Hud.UI_LINE)
+		c.draw_string(Hud.mono(500), Vector2(field.position.x + 14.0, field.get_center().y + 6.0), Profile.username,
+			HORIZONTAL_ALIGNMENT_LEFT, field.size.x - 24.0, 16, Color(Hud.UI_TXT, nr))
 	if Profile.claimed:
-		c.draw_string(font, Vector2(px + 292.0, py + 376.0), "your account name",
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.6))
+		Hud.label(c, "your account name", Vector2(field.end.x + 14.0, field.get_center().y + 4.0), 10, Color(Hud.UI_MUTE, nr), 0.9)
 	else:
-		var rnd := Rect2(Vector2(px + 288.0, py + 336.0), Vector2(116.0, TAP_MIN))
-		var ed := Rect2(Vector2(px + 412.0, py + 336.0), Vector2(88.0, TAP_MIN))
-		_rects["random"] = rnd
-		_rects["edit"] = ed
-		Hud.button(c, rnd, "RANDOM", "glass", _press.state("random"), 14, 1.0, _press.scale("random"))
-		Hud.button(c, ed, "EDIT", "glass", _press.state("edit"), 14, 1.0, _press.scale("edit"))
+		for b in [["random", "Random", 0.0, 104.0], ["edit", "Edit", 112.0, 76.0]]:
+			var br := Rect2(Vector2(field.end.x + 8.0 + float(b[2]), ny), Vector2(float(b[3]), 52.0))
+			_rects[String(b[0])] = br.grow_individual(0, 7, 0, 7)
+			var bs := _press.state(String(b[0]))
+			Hud.push(c, br.get_center(), _press.scale(String(b[0])))
+			Hud.capsule_button(c, br, Color(1, 1, 1, 0.03), Color(1, 1, 1, 0.02), nr, 0.0, bs, Hud.UI_LINE)
+			var t := String(b[1])
+			Hud.label(c, t, br.get_center() + Vector2(-Hud.label_width(t, 11) * 0.5, 4.0), 11, Color(Hud.UI_TXT, nr))
+			Hud.pop_t(c)
+	Hud.pop_t(c)
 
-	# The account: the existing panel, nothing new.
-	var acc := Rect2(Vector2(px + 40.0, py + 414.0), Vector2(pw - 80.0, 64.0))
-	if Talo.configured():
+	# The account row. Not signed in: THE REGISTER BUTTON.
+	var acc := Rect2(Vector2(x0, panel.end.y - 22.0 - Hud.REGISTER_SIZE.y), Vector2(x1 - x0, Hud.REGISTER_SIZE.y))
+	var ar := Hud.rise(_panel_age, 0.26, 0.6)
+	if not Talo.configured():
+		Hud.button(c, acc, "Accounts are not set up in this build", "glass", Hud.Btn.DISABLED, 13)
+	elif Talo.logged_in():
+		var row := Rect2(Vector2(x0, acc.end.y - 64.0), Vector2(acc.size.x, 64.0))
+		_rects["account"] = row
+		var st := _press.state("account")
+		Hud.push_off(c, row.get_center(), _press.scale("account"), Vector2(0.0, (1.0 - ar) * 14.0))
+		Hud.capsule_button(c, row, Hud.GLASS_TOP, Hud.GLASS_BOTTOM, ar, 0.0, st)
+		c.draw_string(Hud.geist(600), row.position + Vector2(18.0, 29.0), "Account", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(Hud.UI_TXT, ar))
+		Hud.label(c, "signed in as " + Talo.identifier, row.position + Vector2(18.0, 48.0), 10, Color(Hud.UI_MUTE, ar), 0.9)
+		Hud.pop_t(c)
+	else:
 		_rects["account"] = acc
-		var as_ := _press.state("account")
-		var label := "ACCOUNT" if Talo.logged_in() else "REGISTER  ·  LOG IN"
-		var st := Hud.style("glass" if Talo.logged_in() else "goal")
-		Hud.capsule_button(c, acc, st[0], st[1], 1.0, st[3], as_)
-		var ink: Color = st[2]
-		var mid := acc.get_center() + Hud.sink(as_)
-		Hud.centre_text(c, Hud.bold(), label, mid + Vector2(0, -8), 18, ink)
-		Hud.centre_text(c, font, "post your distance to the leaderboard", mid + Vector2(0, 15), 12, Color(ink, 0.75))
-	else:
-		Hud.button(c, acc, "ACCOUNTS ARE NOT SET UP IN THIS BUILD", "glass", Hud.Btn.DISABLED, 13)
-	Hud.unzoom(c)
+		_register_go = Vector2(acc.end.x - 42.0, acc.get_center().y)
+		var info := Hud.register_info(Progress.best_distance_for(LapGen.SEASON_SEED), _season.get("scores", []))
+		Hud.push_off(c, acc.get_center(), 1.0, Vector2(0.0, (1.0 - ar) * 14.0))
+		Hud.register_button(c, acc, _panel_age, info, _press.state("account"), ar, _press.scale("account"))
+		Hud.pop_t(c)
 
 
-# THE PLAY STATS QUESTION (STEP_6_BRIEF_RETURNS.md, 2026-12-14; Milko's
-# "the question is okey"). Asked once, over the menu; YES is the main
-# action, NO THANKS is as easy to reach. Changeable in SETTINGS.
-const STATS_CARD := Vector2(600.0, 330.0)
+# THE PLAY STATS QUESTION (STEP_6_BRIEF_RETURNS.md; Milko's "the question
+# is okey") in C: a glass card, a mono kicker, YES paper-white (the
+# screen's main action), NO glass and as easy to reach. Asked once.
+const STATS_CARD := Vector2(560.0, 316.0)
 const STATS_LINES := [
 	"Send anonymous play stats: the days you play,",
 	"how many runs, and your best distance.",
-	"No name, no account. Change it any time in SETTINGS.",
+	"No name, no account. Change it any time in Settings.",
 ]
 
-func _draw_stats_question(c: CanvasItem, screen: Vector2, font: Font) -> void:
+func _draw_stats_question(c: CanvasItem, screen: Vector2, _font: Font) -> void:
+	var r := Hud.rise(_panel_age, 0.0, 0.6)
 	var panel := Rect2(screen * 0.5 - STATS_CARD * 0.5, STATS_CARD)
-	Hud.zoom(c, panel.get_center(), Hud.intro_k(_panel_age))
-	Hud.card(c, panel)
-	var cx := panel.get_center().x
-	var py := panel.position.y
-	Hud.title(c, Hud.bold(), "HELP TEST THE GAME?", cx, py + 58.0, 24, 4.0, Color.WHITE)
+	Hud.zoom(c, panel.get_center(), 0.96 + 0.04 * r)
+	Hud._base = Hud._base * Transform2D(0.0, Vector2(0.0, (1.0 - r) * 18.0))
+	c.draw_set_transform_matrix(Hud._base)
+	Hud.card(c, panel, r)
+	var x := panel.position.x + 32.0
+	var y := panel.position.y
+	Hud.label(c, "Testing · build " + str(ProjectSettings.get_setting("application/config/version", "")), Vector2(x, y + 44.0), 11, Color(Hud.UI_SAGE, r), 2.0)
+	Hud.tracked(c, Hud.geist(650), "Help test the game?", Vector2(x, y + 86.0), 32, -1.4, Color(Hud.UI_TXT, r))
 	for i in STATS_LINES.size():
-		Hud.centre_text(c, font, STATS_LINES[i], Vector2(cx, py + 110.0 + 28.0 * i), 17, Color(Palette.TEXT, 0.95))
-	var w := 230.0
-	var yes := Rect2(Vector2(cx - w - 12.0, py + 220.0), Vector2(w, TAP_MIN + 6.0))
-	var no := Rect2(Vector2(cx + 12.0, py + 220.0), Vector2(w, TAP_MIN + 6.0))
+		c.draw_string(Hud.geist(400), Vector2(x, y + 124.0 + 24.0 * i), STATS_LINES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(Hud.UI_MUTE, Hud.UI_MUTE.a * r))
+	var w := (panel.size.x - 64.0 - 12.0) * 0.5
+	var yes := Rect2(Vector2(x, y + 220.0), Vector2(w, TAP_MIN))
+	var no := Rect2(Vector2(x + w + 12.0, y + 220.0), Vector2(w, TAP_MIN))
 	_rects["stats_yes"] = yes
 	_rects["stats_no"] = no
-	Hud.button(c, yes, "YES, SEND", "go", _press.state("stats_yes"), 18, 1.0, _press.scale("stats_yes"))
-	Hud.button(c, no, "NO THANKS", "glass", _press.state("stats_no"), 18, 1.0, _press.scale("stats_no"))
+	Hud.button(c, yes, "Yes, send", "go", _press.state("stats_yes"), 18, r, _press.scale("stats_yes"))
+	Hud.button(c, no, "No thanks", "glass", _press.state("stats_no"), 18, r, _press.scale("stats_no"))
 	Hud.unzoom(c)
