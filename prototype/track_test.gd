@@ -271,6 +271,9 @@ func _ready() -> void:
 	if FrameMeter.enabled():
 		meter = FrameMeter.new()
 		$UI.add_child(meter)
+	# The bottom line (lap · bar · s · notes · sync) is dev-only too: it showed
+	# in the release build's store screenshots (2026-12-16).
+	debug.visible = FrameMeter.enabled()
 	_begin_loading()
 
 
