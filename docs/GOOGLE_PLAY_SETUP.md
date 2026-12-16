@@ -100,14 +100,14 @@ come back and change it to Yes before that build is uploaded.) Save.
 - Delete account URL → the deletion web address from step 6
 - Can users request that some or all of their data is deleted without deleting their account? → **No**
 
-**Data types — tick these, nothing else:**
+**Data types — tick these, nothing else.** A guest sends nothing (the game only reads the public board), so every type is optional:
 | Data type | Why the game has it | Collected / shared | Optional? | Purposes |
 |---|---|---|---|---|
-| Personal info → **Name** | the nickname on the leaderboard | Collected | Required (a guest gets a random one) | App functionality |
+| Personal info → **Name** | the player name of an account, shown on the leaderboard | Collected | **Optional** (only if they register) | App functionality, Account management |
 | Personal info → **Email address** | only if a player registers and types one for password recovery | Collected | **Optional** | Account management |
-| Personal info → **User IDs** | the player's Talo ID; the random device ID for play stats | Collected | Required | App functionality, Analytics |
+| Personal info → **User IDs** | the account's Talo ID; the random device ID for play stats | Collected | **Optional** | App functionality, Analytics |
 | Personal info → **Other info** | the country a player chooses to show next to their score | Collected | **Optional** | App functionality |
-| App activity → **Other user-generated content** or **In-app actions** | distance scores; the play stats (runs, best, days since first launch) | Collected | play stats **Optional** (asked in game) | App functionality, Analytics |
+| App activity → **Other user-generated content** or **In-app actions** | distance scores (accounts); the play stats (runs, best, days since first launch) | Collected | **Optional** | App functionality, Analytics |
 
 For each: **Shared with third parties → No** (Talo is our service provider, which Play
 does not count as sharing), **processed ephemerally → No**.
@@ -171,12 +171,12 @@ production" unlocks after that.
 Play needs two public web addresses (they can be the same page with two headings):
 1. **Privacy policy:** what the game collects (the table in 2k), why, that Talo
    (trytalo.com) stores it, that the play stats are opt-in and switchable in Settings,
-   how to delete everything (in game: Settings → Account → Delete account; or by email).
+   how to delete everything (in game: Settings → Account → DELETE ACCOUNT + MY DATA; or by email).
 2. **Account deletion:** the game's name, the in-game steps, and an email address
    players can write to instead.
 
 Where it lives is your call: a page on a site you own, a GitHub Pages page from this
-repo, or a free host like Notion's public pages. Code writes the text; you publish it.
+repo, or a free host like Notion's public pages. **Decided 2026-12-16:** GitHub Pages, repo `milko-ux/the-last-game-privacy` → `https://milko-ux.github.io/the-last-game-privacy/` (policy) and `…/delete.html` (deletion). The pages' source lives only in that repo.
 
 ---
 
