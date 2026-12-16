@@ -69,6 +69,8 @@ const TimeOfDay := preload("res://prototype/time_of_day.gd")
 
 const RUN_SCENE := "res://prototype/track_test.tscn"
 const SELECT_SCENE := "res://prototype/level_select.tscn"
+# Google Play wants the privacy policy reachable from inside the app (2026-12-16).
+const PRIVACY_URL := "https://milko-ux.github.io/the-last-game-privacy/"
 
 # ------------------------------------------------------------
 # THE SHOT
@@ -655,6 +657,8 @@ func _tap(what: String) -> void:
 			if (what == "stats_on") != Consent.stats_yes():
 				Consent.set_stats(what == "stats_on")
 				Talo.send_play_note(true)
+		"privacy":
+			OS.shell_open(PRIVACY_URL)
 		"dev":
 			get_tree().change_scene_to_file.call_deferred(SELECT_SCENE)
 
@@ -1044,6 +1048,16 @@ func _draw_settings(c: CanvasItem, screen: Vector2, _font: Font) -> void:
 			var t := String(b[1])
 			Hud.label(c, t, br.get_center() + Vector2(-Hud.label_width(t, 11) * 0.5, 4.0), 11, Color(Hud.UI_TXT, nr))
 			Hud.pop_t(c)
+	Hud.pop_t(c)
+
+	# PRIVACY POLICY: a quiet mono link under the name (opens the browser).
+	var pr := Hud.rise(_panel_age, 0.23, 0.5)
+	var pt := "Privacy policy"
+	var prect := Rect2(Vector2(x0, ny + 60.0), Vector2(Hud.label_width(pt, 11) + 22.0, 32.0))
+	_rects["privacy"] = prect.grow_individual(4, 6, 4, 6)
+	Hud.push(c, prect.get_center(), _press.scale("privacy"))
+	var pw := Hud.label(c, pt, Vector2(x0, prect.get_center().y + 4.0), 11, Color(Hud.UI_MUTE, pr))
+	c.draw_line(Vector2(x0, prect.get_center().y + 9.0), Vector2(x0 + pw, prect.get_center().y + 9.0), Color(Hud.UI_MUTE, 0.5 * pr), 1.0)
 	Hud.pop_t(c)
 
 	# The account row. Not signed in: THE REGISTER BUTTON.
