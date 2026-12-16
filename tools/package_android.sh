@@ -39,7 +39,7 @@ fi
 
 rm -f "$OUT"
 echo "Exporting $OUT (log: $LOG) ..."
-"$GODOT" --headless --path . "${TEMPLATE[@]}" --export-release "Android (Play)" "$OUT" >"$LOG" 2>&1 &
+"$GODOT" --headless --path . ${TEMPLATE[@]+"${TEMPLATE[@]}"} --export-release "Android (Play)" "$OUT" >"$LOG" 2>&1 &
 PID=$!
 for ((i = 0; i < LIMIT; i++)); do
 	kill -0 $PID 2>/dev/null || break
