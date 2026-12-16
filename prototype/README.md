@@ -2,6 +2,18 @@
 
 ## Where we are (2026-12-14) — start here
 
+### START HERE (2026-12-16): GOOGLE PLAY SET UP ON THE MAC — MILKO DOES THE PLAY CONSOLE PART
+
+Milko's personal Play Console account is verified. Built (`ac28a99` + the guide commit):
+- **Preset "Android (Play)"** (`preset.3`): Gradle, AAB, release, target API 36 (Play's requirement since 31 Aug 2026). SDK platform `android-36` installed. Godot's template unpacks into `android/` (git-ignored).
+- **The upload key:** `~/.thelastgame/android/upload.keystore` + `upload_keystore_password.txt` (alias `upload`, SHA-256 `FD:43:3D:…:E4:B2`). Never in the repo; `tools/package_android.sh` hands it to Godot through its environment. **Milko: back both files up.**
+- **`tools/package_android.sh`** → `../the-last-game-build/android/TheLastGame.aab` (39 MB, versionCode 1, 0.11.0, verified signed). Dev tools are off in it (release build). **Not yet run on a phone** — the first real install is Milko's own, from the closed test.
+- The debug cable APK rebuilt (phone not plugged in on 2026-12-16).
+- Store icon 512 + a stand-in feature graphic (the launch screen on cream) in `../the-last-game-build/store/`.
+- **`docs/GOOGLE_PLAY_SETUP.md`**: Milko's click-by-click (create app, App content forms incl. data safety answers, store listing, closed test track, testers, every later upload).
+- **Blocking the closed test:** 2 phone screenshots (Code crops them to ≤2:1), a public privacy policy + account-deletion page (Code writes the text, Milko picks where it lives), and Milko's OK on the package name `se.karrot.thelastgame` (locks at the first upload).
+
+
 ### START HERE (2026-12-15): 0.11.0 ON TESTFLIGHT, THE BRAND DONE — NEXT: WATCH THE TESTERS, THEN THE SEASON FRAMED
 
 **0.11.0 is uploaded** (2026-12-14 23:54, export-release, version 0.11.0 / build 0.11.0, `se.karrot.thelastgame`): the speed ramp, the play stats question, 3 lives from the first second, the interface in direction C. **Milko: add 0.11.0 (NOT 0.10.0) to the Friends group** once Apple has processed it.
