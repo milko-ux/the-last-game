@@ -11,7 +11,10 @@ Milko's personal Play Console account is verified. Built (`ac28a99` + the guide 
 - The debug cable APK rebuilt (phone not plugged in on 2026-12-16).
 - Store icon 512 + a stand-in feature graphic (the launch screen on cream) in `../the-last-game-build/store/`.
 - **`docs/GOOGLE_PLAY_SETUP.md`**: Milko's click-by-click (create app, App content forms incl. data safety answers, store listing, closed test track, testers, every later upload).
-- **Blocking the closed test:** 2 phone screenshots (Code crops them to ≤2:1), a public privacy policy + account-deletion page (Code writes the text, Milko picks where it lives), and Milko's OK on the package name `se.karrot.thelastgame` (locks at the first upload).
+- **Done the same day:** Milko confirmed the package name `se.karrot.thelastgame`; the upload key is backed up (a locked folder + iCloud). The privacy policy + deletion page are live at `https://milko-ux.github.io/the-last-game-privacy/` (+ `delete.html`, contact milko@badingo.se — swap when the game gets its own address; the source lives only in that repo). Five store screenshots, cropped to 2520×1260, in `../the-last-game-build/store/play_screenshots/` (taken on a RELEASE APK).
+- **Fixed:** the run's bottom dev line (lap · bar · s · notes · sync) showed in release builds — iPhone testers saw it too (`63cbaee`; reaches iOS with the next TestFlight build).
+- **The Nothing Phone now carries a RELEASE APK** signed with the upload key (`TheLastGame-release.apk`, preset "Android" + `--export-release` with the key's env vars). To go back to the cable app: `adb uninstall se.karrot.thelastgame` first (different key; the phone's local best is lost). The Play install needs the same uninstall.
+- **NEXT: Milko works through `docs/GOOGLE_PLAY_SETUP.md` steps 1–5** (create app → App content → store listing → closed test + upload → testers).
 
 
 ### START HERE (2026-12-15): 0.11.0 ON TESTFLIGHT, THE BRAND DONE — NEXT: WATCH THE TESTERS, THEN THE SEASON FRAMED
