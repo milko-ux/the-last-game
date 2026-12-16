@@ -15,3 +15,6 @@ docs/**/*.import
 
 # Blender imports tools/blender/stone.py as a module
 __pycache__/
+
+# Godot Android build template (unpacked by tools/package_android.sh), never committed
+android/
